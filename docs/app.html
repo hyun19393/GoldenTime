@@ -1276,7 +1276,9 @@ const okTime = (r) => (r?.result_code === 0 && r.summary ? { min: r.summary.dura
 const whyRoute = (r) => (r ? `카카오 길찾기 결과 없음 (코드 ${r.result_code}${r.result_msg ? `: ${r.result_msg}` : ''})` : '카카오 응답에 이 병원 결과가 없음');
 function whyErr(e) {
   const m = String(e?.message ?? e ?? '');
-  if (e?.status === 429 || /limit|exceed|한도/i.test(m)) return '카카오 길찾기 하루 사용 한도 초과';
+  // 카카오 사용 한도 초과는 HTTP 400 + code -10 ("API limit has been exceeded."), 429는 짧은 시간 요청 몰림(속도 제한)
+  if (e?.code === -10 || /^API limit has been exceeded\.?$/i.test(m.trim())) return '카카오 길찾기 사용 한도 초과';
+  if (e?.status === 429) return '요청이 한꺼번에 몰림 (잠시 뒤 다시 시도)';
   if (e?.status === 401 || e?.status === 403) return `중계 서버가 요청을 거절함 (${m})`;
   if (e?.status >= 500) return `중계 서버·카카오 서버 오류 (${m})`;
   if (e instanceof TypeError) return '인터넷 연결이 끊겼거나 중계 서버가 응답하지 않음';
@@ -1379,7 +1381,7 @@ function probAt(id, leadMin) {
 async function proxy(path, init) {
   const r = await fetch(PROXY + path, init);
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(body.error || body.msg || `길찾기 오류 ${r.status}`), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(body.error || body.msg || `길찾기 오류 ${r.status}`), { status: r.status, code: body.code });
   return body;
 }
 // ---------- 오늘 길찾기 사용량 (모든 사용자가 같은 카카오 한도를 나눠 쓰므로 중계 서버가 센 값을 보여 준다)
