@@ -26,6 +26,7 @@
 | `engine/disease.mjs` | 질환별 안내 규칙 (웹앱 v3): 질환 목록, 메시지 범위·사전 연락 판단, 가능 확인 · 확인 필요 · 불가 표시 나누기 |
 | `scripts/validate.mjs` | 앞 기간으로 만든 통계가 뒤 기간을 얼마나 맞히는지 검증 |
 | `scripts/build-web.mjs` | 웹앱용 파일 만들기: `docs/model.json`(거절 통계표), `docs/validation.json`(정확도 점검), `docs/engine/`(계산 코드 복사) |
+| `scripts/build-analysis.mjs` | 현황판 '분석' 칸 파일 `docs/analysis.json` 만들기 (한국 시간 하루 한 번, 자정 뒤 첫 수집 때 '어제 24시까지' 기록으로) |
 | `docs/app.html` | 응급실 추천 웹앱 v3 (기본): 의심 질환을 고르면 그 질환 '가능' 표시와 수용 불가 메시지로 병원을 가능 확인 · 확인 필요 · 불가 표시로 나눠 추천 (`docs/severe.json`, `engine/disease.mjs`). 질환을 고르지 않으면 병상만으로 실효 도착 시간 순위 |
 | `docs/v2.html` | 이전 웹앱 v2 (보관용, 질환 선택 없음). `docs/v3.html`은 예전 주소로 들어온 사람을 `app.html`로 넘겨 주는 페이지 |
 | `proxy/worker.js` | 중계 서버 (Cloudflare Workers): 카카오 키를 숨기고 웹앱의 길찾기 요청만 대신 호출. 카카오 호출 횟수를 D1에 날짜·종류별로 세어 `/usage`로 알려 줌(웹앱 상단 '오늘 길찾기 사용량' 바) |
@@ -40,7 +41,7 @@ https://hyun19393.github.io/GoldenTime/ (GitHub Pages, `docs/` 폴더)
 
 수집할 때마다 `scripts/build-status.mjs`가 `docs/status.json`을 새로 만들고, 현황판이 그 파일을 읽어 지도·그래프·표로 보여준다.
 
-현황판은 네 칸이다: **지금**(지도·응급실 목록·그래프·수용 불가 메시지), **날짜별 기록**(`docs/history/`), **거절 확률**(① 계산 방법 ② 결과표 ③ 병원 하나 따라가기 ④ 병원별 결과 ⑤ 정확도 점검 `docs/validation.json`), **수집 상태**(수집률·실패 원인·뒤처리·입력 신선도). 거절 확률 칸은 `docs/model.json`(거절 통계표)을 웹앱과 같은 계산 코드로 읽는다.
+현황판은 다섯 칸이다: **지금**(지도·응급실 목록·그래프·수용 불가 메시지), **날짜별 기록**(`docs/history/`), **거절 확률**(① 계산 방법 ② 결과표 ③ 병원 하나 따라가기 ④ 병원별 결과 ⑤ 정확도 점검 `docs/validation.json`), **분석**(꽉 찬 비율·입력 지연·수용 불가 메시지·예측 검증, 95% 구간, `docs/analysis.json`, 하루 한 번), **수집 상태**(수집률·실패 원인·뒤처리·입력 신선도). 거절 확률 칸은 `docs/model.json`(거절 통계표)을 웹앱과 같은 계산 코드로 읽는다.
 
 ## 수집 데이터
 

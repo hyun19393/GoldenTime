@@ -195,6 +195,7 @@
   tr.sel td { background: var(--ok-bg); }
   .hbar { display: inline-block; height: 8px; border-radius: 0 4px 4px 0; background: var(--accent); vertical-align: middle; margin-right: 6px; }
   .hbar.ref { background: var(--stale); }
+  .ana-chart { max-width: 620px; }
   @media (max-width: 600px) {
     .heat { min-width: 0; }
     .heat th[scope=row] { width: 58px; font-size: 12px; white-space: normal; }
@@ -222,6 +223,7 @@
     <a href="#/now" data-tab="now">지금</a>
     <a href="#/history" data-tab="history">날짜별 기록</a>
     <a href="#/prob" data-tab="prob">거절 확률</a>
+    <a href="#/analysis" data-tab="analysis">분석</a>
     <a href="#/status" data-tab="status">수집 상태</a>
   </nav>
   <div id="loading">데이터를 불러오는 중…</div>
@@ -472,6 +474,11 @@
     </section>
   </section>
 
+  <!-- 분석 (하루 한 번) -->
+  <section class="tab" id="tab-analysis" hidden>
+    <div id="anaBody"><p class="sub">분석 파일을 불러오는 중…</p></div>
+  </section>
+
   <!-- ④ 수집 상태 -->
   <section class="tab" id="tab-status" hidden>
     <div class="statusline" id="stLine"></div>
@@ -604,12 +611,13 @@ async function main() {
 function route() {
   hideTip();
   const parts = (location.hash.replace(/^#\/?/, '') || 'now').split('/');
-  const tab = ['now', 'history', 'prob', 'status'].includes(parts[0]) ? parts[0] : 'now';
+  const tab = ['now', 'history', 'prob', 'analysis', 'status'].includes(parts[0]) ? parts[0] : 'now';
   for (const a of document.querySelectorAll('nav.tabs a')) setCurrent(a, a.dataset.tab === tab);
   for (const s of document.querySelectorAll('section.tab')) s.hidden = s.id !== `tab-${tab}`;
   if (tab === 'now') showNow(parts[1]);
   if (tab === 'history') showHistory(parts[1], parts[2]);
   if (tab === 'prob') showProb(parts[1] || 'method', parts[2]);
+  if (tab === 'analysis') showAnalysis();
   if (tab === 'status') showStatus();
 }
 
@@ -1186,6 +1194,80 @@ async function drawCheck() {
     BUCKETS.filter((b) => v.bucket[b]?.n).map((b) => { const c = v.bucket[b]; return `<tr><td>${BUCKET_LABEL[b]}</td><td class="num">${c.n.toLocaleString()}</td><td class="num">${fmtP(c.pSum / c.n)}</td><td class="num">${fmtP(c.k / c.n)}</td></tr>`; }).join('') + '</table></div>' +
     '<p class="note">예측 평균과 실제 비율이 가까울수록 확률이 믿을 만해요. 짝 수가 적은 줄은 아직 흔들릴 수 있어요. 기록이 쌓이면 수집할 때마다 다시 계산돼요.</p>';
   $('checkBody').innerHTML = html;
+}
+
+// =====================================================================
+// 분석 — 하루 한 번(한국 시간 자정 뒤 첫 수집 때) scripts/build-analysis.mjs가 analysis.json을 다시 만든다 (2026-12-14)
+// =====================================================================
+const ciText = (c) => (c && c.lo != null ? `${fmtP(c.lo)}~${fmtP(c.hi)}` : '–');
+// 세로 막대 + 95% 구간 선. items: [{ label, p, lo, hi, n, days, tip }]
+function ciBars(items, { aria, max, every = 1 }) {
+  const W = 480, H = 180, P = { l: 34, r: 6, t: 8, b: 22 };
+  const mx = max ?? Math.max(0.01, ...items.map((d) => d.hi ?? d.p ?? 0));
+  const y = (v) => P.t + (1 - v / mx) * (H - P.t - P.b);
+  const bw = (W - P.l - P.r) / items.length;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(aria)}">`;
+  for (const f of [0, 0.5, 1]) svg += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(mx * f)}" y2="${y(mx * f)}" stroke="${css('--line')}"/><text x="${P.l - 4}" y="${y(mx * f) + 4}" text-anchor="end">${+(mx * f * 100).toFixed(mx < 0.2 ? 1 : 0)}%</text>`;
+  items.forEach((d, i) => {
+    const x = P.l + i * bw, cx = x + bw / 2, top = y(d.p ?? 0);
+    svg += `<rect class="bar" x="${x + 1.5}" y="${top}" width="${Math.max(1, bw - 3)}" height="${H - P.b - top}" rx="2"/>`;
+    if (d.lo != null) svg += `<line x1="${cx}" x2="${cx}" y1="${y(d.lo)}" y2="${y(d.hi)}" stroke="${css('--ink')}" stroke-width="1.2"/><line x1="${cx - 3}" x2="${cx + 3}" y1="${y(d.lo)}" y2="${y(d.lo)}" stroke="${css('--ink')}"/><line x1="${cx - 3}" x2="${cx + 3}" y1="${y(d.hi)}" y2="${y(d.hi)}" stroke="${css('--ink')}"/>`;
+    svg += `<rect x="${x}" y="${P.t}" width="${bw}" height="${H - P.t - P.b}" fill="transparent" data-tip="${esc(d.tip ?? `${d.label}: ${fmtP(d.p)} (95% 구간 ${ciText(d)}, 기록 ${d.n?.toLocaleString() ?? '-'}건 · ${d.days ?? '-'}일)`)}"/>`;
+    if (i % every === 0) svg += `<text x="${cx}" y="${H - 6}" text-anchor="middle">${esc(d.label)}</text>`;
+  });
+  return `<div class="ana-chart">${svg}</svg></div>`;
+}
+// 가로 막대 표. rows: [{ name, sub, p, lo, hi }]
+function ciTable(rows, { head = '이름', max } = {}) {
+  const mx = max ?? Math.max(0.01, ...rows.map((r) => r.p ?? 0));
+  return `<div class="scrollx" tabindex="0"><table><tr><th>${esc(head)}</th><th class="num">비율</th><th class="num hide-sm">95% 구간</th></tr>` +
+    rows.map((r) => `<tr><td>${esc(r.name)}${r.sub ? ` <span class="sub">${esc(r.sub)}</span>` : ''}</td><td class="num"><span class="hbar" style="width:${Math.round(((r.p ?? 0) / mx) * 60)}px"></span>${fmtP(r.p)}</td><td class="num hide-sm">${ciText(r)}</td></tr>`).join('') + '</table></div>';
+}
+let analysis;
+async function showAnalysis() {
+  if (inited.analysis) return;
+  try { analysis = await getJSON('analysis.json'); }
+  catch (e) { $('anaBody').innerHTML = `<p class="sub">분석 파일을 아직 만들지 않았어요. 한국 시간 자정이 지난 뒤 첫 수집 때 생겨요. (${esc(e.message)})</p>`; return; }
+  inited.analysis = true;
+  const A = analysis, F = A.full, L = A.lag, M = A.msg, V = A.valid;
+  const n = (x) => (x ?? 0).toLocaleString();
+  let h = `<section class="card"><h2>분석</h2><p class="lead"><b>데이터 기간: ${esc(A.data.from.slice(0, 16))} ~ ${esc(A.data.to.slice(0, 16))}</b> (한국 시간, ${A.data.days}일, 수집 ${n(A.data.snapshots)}번, ${n(A.data.rows)}줄, 응급실 ${A.data.hospitals}곳). ` +
+    `매일 한국 시간 자정이 지난 뒤 첫 수집 때 '어제 24시까지'의 기록으로 다시 계산해요. 마지막 계산 ${esc(formatKST(Date.parse(A.createdAt)).slice(0, 16))}.</p>` +
+    '<p class="note">꽉 참 = 남은 병상이 0 이하. 병원 입력이 60분 넘게 지난 기록은 상태를 몰라 뺐어요. 95% 구간: 같은 날 기록끼리는 서로 닮아 있어서, 날짜를 다시 뽑는 방법(부트스트랩, 1,000번)으로 계산했어요. 기록이 적은 칸일수록 구간이 넓어요. 그래프의 세로 선이 95% 구간이에요.</p></section>';
+
+  h += `<section class="card"><h2>① 꽉 찬 비율</h2><p class="lead">전체 <b>${fmtP(F.all.p)}</b> (95% 구간 ${ciText(F.all)}). ${F.hospCount}곳 중 ${F.hospNever}곳은 이 기간에 한 번도 꽉 차지 않았어요.</p>` +
+    '<h3>시간대별</h3>' + ciBars(F.byHour.map((d) => ({ ...d, label: `${d.h}시` })), { aria: '시간대별 꽉 찬 비율 막대그래프', every: 3 }) +
+    '<h3>요일별</h3>' + ciBars(F.byWeekday.map((d) => ({ ...d, label: d.wd })), { aria: '요일별 꽉 찬 비율 막대그래프' }) +
+    `<p class="note">요일마다 ${Math.min(...F.byWeekday.map((d) => d.days))}~${Math.max(...F.byWeekday.map((d) => d.days))}일뿐이라 구간이 겹치면 차이가 확실하다고 하기 어려워요.</p>` +
+    '<h3>주별</h3>' + ciBars(F.byWeek.map((d) => ({ ...d, label: d.from.slice(5).replace('-', '/') })), { aria: '주별 꽉 찬 비율 막대그래프' }) +
+    '<p class="note">막대 아래 날짜는 그 주의 시작일(월요일)이에요. 첫 막대는 수집 첫날(일요일 오후) 하루, 마지막 주는 다 차지 않았을 수 있어요. 비율이 바뀐 까닭은 이 데이터만으로는 알 수 없어요.</p>' +
+    '<h3>계절별</h3>' + ciBars(F.bySeason.map((d) => ({ ...d, label: `${d.year} ${d.name}`, tip: `${d.year}년 ${d.name} (${d.from} ~ ${d.to}, ${d.days}일): ${fmtP(d.p)} (95% 구간 ${ciText(d)})` })), { aria: '계절별 꽉 찬 비율 막대그래프' }) +
+    `<p class="note">계절은 기상청 기준(봄 3~5월 · 여름 6~8월 · 가을 9~11월 · 겨울 12~2월)이에요. 지금 기록: ${F.bySeason.map((d) => `${d.year}년 ${d.name} ${esc(d.from.slice(5))}~${esc(d.to.slice(5))}(${d.days}일)`).join(', ')}. ${(() => { const miss = ['봄', '여름', '가을', '겨울'].filter((x) => !F.bySeason.some((d) => d.name === x)); return miss.length ? `${miss.join('·')}은 아직 기록이 없어요. ` : ''; })()}계절마다 기록한 날 수가 다르고, 한 해 기록만으로는 계절 때문인지 그 사이 다른 변화 때문인지 나눌 수 없어요.</p>` +
+    '<h3>시도·응급실 종류별</h3>' + ciTable([...F.bySido.map((d) => ({ ...d, name: d.sido })), ...F.byClass.map((d) => ({ ...d, name: d.cls }))], { head: '묶음' }) +
+    '<h3>시군구 상위 10곳</h3>' + ciTable(F.bySiTop.map((d) => ({ ...d, name: d.si })), { head: '시군구' }) +
+    '<h3>응급실 상위 15곳</h3>' + ciTable(F.hospTop.map((d) => ({ ...d, sub: `${d.si} · ${d.cls}` })), { head: '응급실' }) + '</section>';
+
+  h += `<section class="card"><h2>② 병원 입력 지연</h2><p class="lead">수집 시각 − 병원이 정보를 입력한 시각. 중앙값 <b>${L.median.toFixed(1)}분</b>, 90%가 ${L.p90.toFixed(1)}분 이내, 99%가 ${L.p99.toFixed(1)}분 이내. 60분 넘게 지난 기록 <b>${fmtP(L.stale.p)}</b> (95% 구간 ${ciText(L.stale)}).</p>` +
+    '<h3>60분 넘게 지난 기록이 많은 곳</h3>' + ciTable(L.staleTop.map((d) => ({ ...d, sub: d.si })), { head: '응급실' }) +
+    (L.negRows ? `<p class="note">입력 시각이 수집 시각보다 늦게 찍힌 기록 ${n(L.negRows)}줄은 병원 쪽 시계가 어긋난 것으로 보이지만 원인은 확인하지 못했어요.</p>` : '') + '</section>';
+
+  const mxW = Math.max(1, ...M.weekly.map((w) => w.n));
+  h += `<section class="card"><h2>③ 수용 불가 메시지</h2><p class="lead">새 메시지 <b>${n(M.newCount)}건</b>(${Object.entries(M.kind).map(([k, v]) => `${esc(k)} ${n(v)}`).join(' · ')}), 아직 걸려 있는 것 ${n(M.stillActive)}건. 수집 첫날 이미 걸려 있던 메시지는 '새 메시지'에서 뺐어요(${esc((M.from ?? '').slice(0, 10))}부터).</p>` +
+    '<h3>주별 새 메시지</h3><div class="scrollx" tabindex="0"><table><tr><th>주 (월요일부터)</th><th class="num">새 메시지</th></tr>' + M.weekly.map((w) => `<tr><td>${esc(w.from)}</td><td class="num"><span class="hbar" style="width:${Math.round((w.n / mxW) * 80)}px"></span>${n(w.n)}</td></tr>`).join('') + '</table></div>' +
+    '<h3>진료과 상위</h3><div class="scrollx" tabindex="0"><table>' + M.deptTop.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${n(v)}</td></tr>`).join('') + '</table></div>' +
+    '<h3>중증질환 상위</h3><div class="scrollx" tabindex="0"><table>' + M.severeTop.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${n(v)}</td></tr>`).join('') + '</table></div>' +
+    '<p class="note">해제될 때까지 걸린 시간(해제된 것만, 1시간 수집 단위라 그만큼 오차): ' + Object.entries(M.hoursToClear).filter(([, v]) => v).map(([k, v]) => `${esc(k)} 중앙값 ${Math.round(v.median)}시간 (가운데 절반 ${Math.round(v.p25)}~${Math.round(v.p75)}시간, ${n(v.n)}건)`).join(' · ') + '.</p></section>';
+
+  const last = V.splits[V.splits.length - 1];
+  h += `<section class="card"><h2>④ 거절 확률 예측 검증</h2><p class="lead">앞 기간 기록으로만 통계표를 만들고, 뒤 기간에서 '${V.lead}분 뒤 꽉 찼나'를 맞혀 봤어요. 미래를 미리 보지 않도록 시간 순서로 나누고, 나누는 시점을 4번 바꿨어요.</p>` +
+    '<div class="scrollx" tabindex="0"><table><tr><th>나눈 시점</th><th class="num">채점 일수</th><th class="num">우리 방식</th><th class="num">지금 상태만</th><th class="num hide-sm">평균만</th><th class="num">오차 줄임 (95% 구간)</th></tr>' +
+    V.splits.map((v) => `<tr><td>${esc(v.cutoff.slice(5, 16))}</td><td class="num">${v.testDays}</td><td class="num">${v.brier.ours.toFixed(4)}</td><td class="num">${v.brier.nowOnly.toFixed(4)}</td><td class="num hide-sm">${v.brier.avgOnly.toFixed(4)}</td><td class="num"><b>${(v.gain.p * 100).toFixed(1)}%</b> (${(v.gain.lo * 100).toFixed(1)}~${(v.gain.hi * 100).toFixed(1)}%)</td></tr>`).join('') + '</table></div>' +
+    '<p class="note">Brier 점수 = (예측 확률 − 실제 결과)²의 평균 (예측 확률: 0~1 계산값 · 실제 결과: 꽉 찼으면 1, 아니면 0). 낮을수록 정확해요. 오차 줄임 = (지금 상태만의 점수 − 우리 방식 점수) ÷ 지금 상태만의 점수.</p>' +
+    (last ? `<h3>예측 확률 구간별 실제 비율 (나눈 시점 ${esc(last.cutoff.slice(5, 16))})</h3>` + ciBars(last.calib.filter((c) => c.n).map((c) => ({ label: `${Math.round(c.lo * 100)}~${Math.round(c.hi * 100)}`, p: c.actual, tip: `예측 ${Math.round(c.lo * 100)}~${Math.round(c.hi * 100)}%: 예측 평균 ${fmtP(c.pred)} · 실제 ${fmtP(c.actual)} (${n(c.n)}짝)` })), { aria: '예측 확률 구간별 실제로 꽉 찬 비율', max: 1 }) +
+      '<p class="note">막대 = 실제로 꽉 찬 비율, 아래 숫자 = 예측 확률 구간(%). 막대가 구간 안에 들어오면 확률이 믿을 만해요.</p>' +
+      (last.appSaysOk ? `<p class="note">지금 병상이 1개 이상일 때 ${V.lead}분 뒤 실제로 꽉 찬 비율 ${fmtP(last.appSaysOk.actual)}, 우리 예측 평균 ${fmtP(last.appSaysOk.pred)}.</p>` : '') : '') +
+    '<p class="note">병상 부분만 검증했어요. 웹앱 v3의 질환 표시가 바뀔 확률까지 합친 최종 확률은 여기서 검증하지 않아요.</p></section>';
+  $('anaBody').innerHTML = h;
 }
 
 // =====================================================================
