@@ -1055,6 +1055,7 @@
   <p class="u-toast" id="uToast" role="status" hidden></p>
   <section class="u-sheet" id="uSheet" aria-label="응급실 찾기">
     <button type="button" class="u-handle" id="uHandle" aria-label="다른 병원 모두 보기" aria-expanded="false" tabindex="-1" aria-hidden="true"></button>
+    <p class="sr" id="uSheetLive" aria-live="polite"></p>
 
     <div class="u-pane u-pick">
       <h1 class="u-h" id="uQ">어떤 질환이 의심되나요?</h1>
@@ -2064,6 +2065,7 @@ function uStatus(msg, state) {
   $('uDq').disabled = busy;
 }
 function uState(st) {
+  if (uDrag?.d) { uDrag.d = null; uSheetClear(); }
   $('uApp').dataset.st = st;
   $('uApp').classList.remove('peek', 'dsearch');
   uHandleSync();
@@ -2209,22 +2211,98 @@ const uPeeked = () => $('uApp').classList.contains('peek');
 function uHandleSync() {
   const h = $('uHandle'), st = uSt(), pk = uPeeked();
   h.tabIndex = 0; h.setAttribute('aria-hidden', 'false');
-  h.setAttribute('aria-label', pk ? '시트 올리기' : st === 'list' ? '추천 병원 보기' : '시트 내리고 지도 크게 보기');
+  h.setAttribute('aria-label', (pk ? '시트 올리기' : st === 'list' ? '추천 병원 보기' : '시트 내리고 지도 크게 보기') + ' (위·아래 화살표로 시트 크기 바꾸기)');
   h.setAttribute('aria-expanded', String(!pk));
 }
 function uPeek(on) { if (uPeeked() === on) return; uAnim(() => { $('uApp').classList.toggle('peek', on); uHandleSync(); }); }
 function uHandleTap() { if (uPeeked()) uPeek(false); else if (uSt() === 'list') uState('res'); else uPeek(true); }
+// 손잡이 끌기 (12-16 결재): 시트가 손가락을 따라오다가, 놓으면 가까운 단계(내림 · 기본 · 목록)에 붙는다
+//   끌 수 있는 곳: 손잡이 + 시트 윗부분 48px. 목록이 맨 위일 때 아래로 끌면 시트가 내려가고, 그 밖에는 목록만 스크롤
+//   놓을 때 빠르기 0.5px/ms 이상이면 민 방향의 다음 단계로. 맨 위·맨 아래 단계를 넘으면 1/3만 움직인다(저항)
+//   키보드: 손잡이에서 Enter·스페이스 = 기본 ↔ 내림, 위·아래 화살표 = 단계 이동, Esc = 기본으로. 단계가 바뀌면 읽어 준다
+const U_ZONE = 48, U_SLOP = 6, U_FLICK = 0.5;
+const U_SAY = { peek: '지도 크게', pick: '기본', find: '기본', res: '기본', list: '목록' };
+const uStopKey = () => (uPeeked() ? 'peek' : uSt());
+function uStops() {
+  // 단계마다 시트 윗선이 어디인지 잰다: 잠깐 상태를 바꿔 재고 되돌린다(그 사이 화면을 그리지 않아 깜빡이지 않음)
+  const app = $('uApp'), sh = $('uSheet'), st0 = app.dataset.st, pk0 = uPeeked(), out = [];
+  const keys = ['res', 'list'].includes(st0) ? ['peek', 'res', 'list'] : ['peek', st0];
+  for (const k of keys) { app.classList.toggle('peek', k === 'peek'); app.dataset.st = k === 'peek' ? (st0 === 'list' ? 'res' : st0) : k; out.push({ k, top: sh.getBoundingClientRect().top }); }
+  app.dataset.st = st0; app.classList.toggle('peek', pk0);
+  return out.sort((a, b) => a.top - b.top);
+}
+function uSheetClear() { const sh = $('uSheet'); sh.style.top = sh.style.maxHeight = sh.style.transform = ''; }
+function uGoStop(k, from) {
+  const sh = $('uSheet'), app = $('uApp');
+  const t0 = from ?? sh.getBoundingClientRect().top; uSheetClear();
+  if (k === 'peek') { if (uSt() === 'list') uState('res'); app.classList.add('peek'); }
+  else if (k !== uSt()) { uState(k); if (k === 'list') $('uListScr').scrollTop = 0; }
+  else app.classList.remove('peek');
+  uHandleSync();
+  $('uSheetLive').textContent = `시트: ${U_SAY[k]}`;
+  const t1 = sh.getBoundingClientRect().top;
+  if (!reduceMo() && Math.abs(t0 - t1) >= 2) sh.animate([{ transform: `translateY(${t0 - t1}px)` }, { transform: 'translateY(0)' }], { duration: 280, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+}
+var uDrag = { // var: uState가 이 정의보다 먼저 불려도 오류가 나지 않게
+  d: null,
+  start(y) { if (innerWidth > 880 || $('uApp').classList.contains('dsearch') || !$('uCall').hidden) return false; const sh = $('uSheet'); this.d = { y0: y, top0: sh.getBoundingClientRect().top, stops: uStops(), moved: false, pts: [[performance.now(), y]] }; return true; },
+  move(y) {
+    const d = this.d; if (!d) return false; const dy = y - d.y0;
+    if (!d.moved && Math.abs(dy) < U_SLOP) return false;
+    if (!d.moved) { d.moved = true; d.pts = []; } // 빠르기는 실제로 움직인 뒤부터만 잰다(누르고 머문 시간 제외)
+    const sh = $('uSheet'), min = d.stops[0].top, max = d.stops[d.stops.length - 1].top;
+    let top = d.top0 + dy; if (top < min) top = min - (min - top) / 3; if (top > max) top = max + (top - max) / 3;
+    if (top < d.top0) { sh.style.transform = ''; sh.style.top = `${top}px`; sh.style.maxHeight = 'none'; } else { sh.style.top = sh.style.maxHeight = ''; sh.style.transform = `translateY(${top - d.top0}px)`; }
+    const now = performance.now(); d.pts.push([now, y]); while (d.pts.length > 2 && now - d.pts[0][0] > 100) d.pts.shift();
+    return true;
+  },
+  end() {
+    const d = this.d; this.d = null; if (!d || !d.moved) { if (d) uSheetClear(); return false; }
+    const cur = $('uSheet').getBoundingClientRect().top, [ta, ya] = d.pts[0], [tb, yb] = d.pts[d.pts.length - 1];
+    const v = tb > ta && performance.now() - tb < 100 ? (yb - ya) / (tb - ta) : 0; // 멈췄다 놓으면 튕기기 아님
+    let tgt = d.stops.reduce((a, b) => (Math.abs(b.top - cur) < Math.abs(a.top - cur) ? b : a));
+    if (Math.abs(v) >= U_FLICK) { const dir = Math.sign(v), ahead = d.stops.filter((s) => (s.top - cur) * dir > 1); if (ahead.length) tgt = dir > 0 ? ahead[0] : ahead[ahead.length - 1]; }
+    uGoStop(tgt.k, cur); return true;
+  },
+  cancel() { if (this.d) { const k = uStopKey(), cur = $('uSheet').getBoundingClientRect().top; this.d = null; uGoStop(k, cur); } },
+};
 {
-  let y0 = null;
-  const h = $('uHandle');
-  h.addEventListener('pointerdown', (e) => { y0 = e.clientY; });
-  h.addEventListener('pointerup', (e) => {
-    if (y0 == null) return; const dy = e.clientY - y0; y0 = null;
-    if (Math.abs(dy) <= 30) return uHandleTap();
-    if (dy < 0) { if (uPeeked()) uPeek(false); else if (uSt() === 'res') uState('list'); }
-    else if (uSt() === 'list') uState('res'); else uPeek(true);
+  const h = $('uHandle'), sh = $('uSheet');
+  // 손잡이: 마우스·펜·손가락 모두 포인터로
+  h.addEventListener('pointerdown', (e) => { if (uDrag.start(e.clientY)) h.setPointerCapture(e.pointerId); });
+  h.addEventListener('pointermove', (e) => { if (uDrag.d) uDrag.move(e.clientY); });
+  h.addEventListener('pointerup', () => { if (uDrag.d && !uDrag.end()) uHandleTap(); });
+  h.addEventListener('pointercancel', () => uDrag.cancel());
+  let kbAt = 0;
+  h.addEventListener('click', (e) => { if (e.detail === 0 && performance.now() - kbAt > 400) uHandleTap(); }); // 화면 읽기 프로그램의 '누르기'(포인터 없이 오는 click)
+  h.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); kbAt = performance.now(); uHandleTap(); return; }
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault(); const stops = uStops(), i = stops.findIndex((s) => s.k === uStopKey()), j = i + (e.key === 'ArrowUp' ? -1 : 1);
+    if (i >= 0 && stops[j]) uGoStop(stops[j].k);
   });
-  h.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); uHandleTap(); } });
+  // 시트 윗부분 48px, 그리고 목록이 맨 위일 때 아래로 당기기: 손가락(touch)으로
+  let tz = null;
+  sh.addEventListener('touchstart', (e) => {
+    tz = null; if (e.touches.length !== 1 || e.target.closest('#uHandle')) return;
+    const y = e.touches[0].clientY, top = sh.getBoundingClientRect().top, scr = e.target.closest('.u-scr');
+    const zone = y - top <= U_ZONE && !e.target.closest('button, a, input, select, textarea, label, summary');
+    if (zone || scr) tz = { y0: y, zone, scr, on: false };
+  }, { passive: true });
+  sh.addEventListener('touchmove', (e) => {
+    if (!tz) return; const y = e.touches[0].clientY, dy = y - tz.y0;
+    if (!tz.on) {
+      const pull = tz.scr && tz.scr.scrollTop <= 0 && dy > 0;
+      if (!tz.zone && !pull) { tz = null; return; } // 목록 스크롤에 맡김
+      if (e.cancelable) e.preventDefault();
+      if (Math.abs(dy) < U_SLOP) return;
+      if (!uDrag.start(tz.y0)) { tz = null; return; }
+      tz.on = true;
+    }
+    if (e.cancelable) e.preventDefault(); uDrag.move(y);
+  }, { passive: false });
+  sh.addEventListener('touchend', () => { if (tz?.on) uDrag.end(); tz = null; });
+  sh.addEventListener('touchcancel', () => { if (tz?.on) uDrag.cancel(); tz = null; });
 }
 // 질환 이름 칸을 누르면(휴대폰) 시트를 올려 '찾기 칸 + 질환 목록'만 보여 준다
 function uDsearch(on) { if ($('uApp').classList.contains('dsearch') === on) return; uAnim(() => { $('uApp').classList.toggle('dsearch', on); uPickRender(); }); }
