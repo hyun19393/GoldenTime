@@ -584,7 +584,8 @@
   /* 시트 */
   #uApp .u-sheet { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; box-sizing: border-box; display: flex; flex-direction: column; max-height: calc(100vh - 240px); max-height: calc(100dvh - 240px);
     padding: 0 20px; background: var(--u-sheet); border-radius: 24px 24px 0 0; box-shadow: 0 -4px 20px rgba(25, 31, 40, .08); }
-  #uApp .u-handle { flex: none; height: 24px; min-height: 24px; margin: 0 -20px; padding: 0; border: 0; border-radius: 24px 24px 0 0; background: none; display: grid; place-items: center; cursor: pointer; touch-action: none; }
+  #uApp .u-handle { flex: none; height: 24px; min-height: 24px; margin: 0 -20px; padding: 0; border: 0; border-radius: 24px 24px 0 0; background: none; display: grid; place-items: center; cursor: pointer; touch-action: none; position: relative; z-index: 2; }
+  #uApp .u-handle::after { content: ''; position: absolute; inset: -10px 0; } /* 12-17: 누르는 영역 44px(보이는 높이 24px 그대로) */
   #uApp .u-handle::before { content: ''; width: 36px; height: 4px; border-radius: 2px; background: var(--u-handle); }
   #uApp .u-pane { display: none; flex: 1 1 auto; min-height: 0; flex-direction: column; }
   #uApp[data-st="pick"] .u-pick, #uApp[data-st="find"] .u-find, #uApp[data-st="res"] .u-res, #uApp[data-st="list"] .u-list { display: flex; }
@@ -667,7 +668,7 @@
   #uApp .u-tel { background: var(--u-blue-bg); color: var(--u-blue); }
   #uApp .u-nav .ns { display: none; }
   /* 목록 (시트를 끝까지 올린 상태) */
-  #uApp .u-less { display: none; min-height: 44px; margin-top: 8px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--u-blue); font-size: 15px; font-weight: 700; justify-content: flex-start; gap: 2px; }
+  #uApp .u-less { display: inline-flex; min-height: 44px; margin-top: 8px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--u-blue); font-size: 15px; font-weight: 700; justify-content: flex-start; gap: 2px; }
   #uApp .u-nobest { margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--u-amber-bg); color: var(--u-amber-ink); font-size: 15px; line-height: 22px; }
   #uApp #listCard { margin: 0; padding: 0; background: none; border-radius: 0; box-shadow: none; animation: none; }
   #uApp #listCard h2.hrow { margin: 16px 0 0; padding-right: 0; font-size: 20px; line-height: 28px; font-weight: 800; letter-spacing: -0.02em; }
@@ -778,7 +779,6 @@
     #uApp .u-handle { display: none; }
     #uApp .u-pane > .u-h:first-child, #uApp .u-res .u-scr, #uApp .u-list .u-scr { padding-top: 8px; }
     #uApp .u-bar { padding-bottom: 16px; border-radius: 0 0 24px 24px; }
-    #uApp .u-less { display: inline-flex; }
     #uApp .u-call { left: 50%; right: auto; top: 50%; bottom: auto; width: 440px; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); transform: translate(-50%, -50%); border-radius: 24px; padding-bottom: 24px; }
     #uApp .u-grab { display: none; }
   }
@@ -790,7 +790,7 @@
   #uApp .u-what b { color: var(--u-ink); font-weight: 800; }
   #uApp .u-x { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   #uApp .u-x button { min-height: 44px; height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: var(--u-surf); color: var(--u-ink2); font-size: 14px; font-weight: 700; gap: 6px; }
-  #uApp .u-x button[hidden] { display: none; }
+  #uApp .u-x button[hidden], #uApp .u-less[hidden] { display: none; }
   #uApp .u-peek { display: none; margin: 0 0 10px; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 16px; line-height: 24px; }
   #uApp .u-peek b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
   #uApp .u-peek span { flex: none; color: var(--u-blue); font-size: 18px; font-weight: 800; }
@@ -1107,7 +1107,7 @@
         <p class="u-what" id="uWhatT" hidden></p>
         <dl class="u-dl" id="uDl"></dl>
         <p class="u-near" id="uNote"></p>
-        <div class="u-x"><button type="button" id="uShare"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>병원 정보 보내기</button><button type="button" id="uNaver" hidden>네이버 지도로 길안내</button></div>
+        <div class="u-x"><button type="button" id="uShare"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>병원 정보 보내기</button><button type="button" id="uNaver" hidden>네이버 지도로 길안내</button><button type="button" id="uDevGo">개발자 모드로 자세히 보기</button></div>
         <button type="button" class="u-more u-more-s" id="uMoreS">다른 병원 모두 보기<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
       </div>
       <div class="u-bar">
@@ -2064,8 +2064,12 @@ function uStatus(msg, state) {
   for (const id of ['uOpts', 'uAll', 'uFindBox']) $(id).inert = busy;
   $('uDq').disabled = busy;
 }
+var uListHist = false; // 12-17: 목록 화면용 방문 기록 한 칸(휴대폰 뒤로 가기로 목록만 닫기)
 function uState(st) {
   if (uDrag?.d) { uDrag.d = null; uSheetClear(); }
+  const was = $('uApp').dataset.st;
+  if (st === 'list' && was !== 'list' && !uListHist) { history.pushState({ gtL: 1 }, ''); uListHist = true; }
+  else if (st !== 'list' && uListHist) { uListHist = false; uBackPending++; history.back(); }
   $('uApp').dataset.st = st;
   $('uApp').classList.remove('peek', 'dsearch');
   uHandleSync();
@@ -2196,6 +2200,7 @@ function fitPad() {
 function uOpenList() { uState('list'); const h = $('listCard').querySelector('h2'); h.tabIndex = -1; h.focus({ preventScroll: true }); $('uListScr').scrollTop = 0; }
 $('uMoreS').addEventListener('click', uOpenList);
 $('uMoreN').addEventListener('click', uOpenList);
+$('uDevGo').addEventListener('click', () => setMode('dev')); // 12-17: 결과 화면에서 바로 개발자 모드로
 $('uLess').addEventListener('click', () => { uState('res'); $('uName').tabIndex = -1; $('uName').focus({ preventScroll: true }); });
 $('uWhat').addEventListener('click', () => { const on = $('uWhat').getAttribute('aria-expanded') !== 'true'; $('uWhat').setAttribute('aria-expanded', String(on)); $('uWhatT').hidden = !on; });
 $('uFast').addEventListener('click', () => { if (uFastR) uCallOpen(uFastR.fast.id, uFastR); });
@@ -2396,7 +2401,7 @@ function uCallClose(fromPop = false) {
   if (uCallFrom?.isConnected) uCallFrom.focus({ preventScroll: true });
   uCallFrom = null;
 }
-addEventListener('popstate', () => { if (uBackPending) { uBackPending--; return; } if (uCallHist) { uCallHist = false; uCallClose(true); } });
+addEventListener('popstate', () => { if (uBackPending) { uBackPending--; return; } if (uCallHist) { uCallHist = false; uCallClose(true); } else if (uListHist) { uListHist = false; uState('res'); $('uName').tabIndex = -1; $('uName').focus({ preventScroll: true }); } });
 $('uCallX').addEventListener('click', () => uCallClose());
 $('uDim').addEventListener('click', () => uCallClose());
 document.addEventListener('keydown', (e) => {
