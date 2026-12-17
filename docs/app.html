@@ -1280,6 +1280,7 @@ function whyErr(e) {
   // 카카오 사용 한도 초과는 HTTP 400 + code -10 ("API limit has been exceeded."), 429는 짧은 시간 요청 몰림(속도 제한)
   if (e?.code === -10 || /^API limit has been exceeded\.?$/i.test(m.trim())) return '카카오 길찾기 사용 한도 초과';
   if (e?.status === 429) return '요청이 한꺼번에 몰림 (잠시 뒤 다시 시도)';
+  if (e?.name === 'AbortError') return '길찾기 응답이 8초 넘게 없음 (한 번 더 물었지만 같음)';
   if (e?.status === 401 || e?.status === 403) return `중계 서버가 요청을 거절함 (${m})`;
   if (e?.status >= 500) return `중계 서버·카카오 서버 오류 (${m})`;
   if (e instanceof TypeError) return '인터넷 연결이 끊겼거나 중계 서버가 응답하지 않음';
@@ -1347,12 +1348,12 @@ async function liveBetween(candidates, fails, onProgress) {
   await pool(tasks, LIVE_CONC, () => onProgress?.(++done, tasks.length), (e) => fail('', '', whyErr(e)));
   // 이번 계산에 쓸 값만 따로 담는다 (계산 도중 값이 바뀌지 않게). 빠진 짝이 없는지도 함께 확인 (계산에 쓰는 모든 짝 = 후보끼리 모든 방향)
   const T = {};
-  if (!fails.pairs.length) {
-    for (const a of ids) for (const b of ids) {
-      if (a === b) continue;
-      const x = pairT[a]?.[b];
-      if (x) (T[a] ??= {})[b] = x.v; else fail(a, b, '길찾기 결과가 비어 있음');
-    }
+  // 12-17: 일부 구간이 실패해도 받은 구간은 모두 담는다(빠진 구간은 계산에서 '다음 병원' 후보로만 빠짐, 추정하지 않음)
+  const failed = new Set(fails.pairs.map(([a, b]) => a + '|' + b));
+  for (const a of ids) for (const b of ids) {
+    if (a === b) continue;
+    const x = pairT[a]?.[b];
+    if (x) (T[a] ??= {})[b] = x.v; else if (!failed.has(a + '|' + b) && !failed.has(b + '|' + a)) fail(a, b, '길찾기 결과가 비어 있음');
   }
   return { T };
 }
@@ -1379,11 +1380,23 @@ function probAt(id, leadMin) {
 }
 
 // ---------- 중계 서버
+// 12-17: 요청마다 8초 시간 제한. 응답이 없거나(시간 초과) '요청 몰림(429)'이면 1초 뒤 한 번만 다시 묻는다
+const PROXY_TIMEOUT_MS = 8000, PROXY_RETRY_MS = 1000;
 async function proxy(path, init) {
-  const r = await fetch(PROXY + path, init);
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(body.error || body.msg || `길찾기 오류 ${r.status}`), { status: r.status, code: body.code });
-  return body;
+  for (let i = 0; ; i++) {
+    const ac = new AbortController();
+    const tm = setTimeout(() => ac.abort(), PROXY_TIMEOUT_MS);
+    try {
+      const r = await fetch(PROXY + path, { ...init, signal: ac.signal });
+      const body = await r.json().catch(() => ({}));
+      if (r.status === 429 && i === 0) { await new Promise((ok) => setTimeout(ok, PROXY_RETRY_MS)); continue; }
+      if (!r.ok) throw Object.assign(new Error(body.error || body.msg || `길찾기 오류 ${r.status}`), { status: r.status, code: body.code });
+      return body;
+    } catch (e) {
+      if (e?.name === 'AbortError' && i === 0) { await new Promise((ok) => setTimeout(ok, PROXY_RETRY_MS)); continue; }
+      throw e;
+    } finally { clearTimeout(tm); }
+  }
 }
 // ---------- 오늘 길찾기 사용량 (모든 사용자가 같은 카카오 한도를 나눠 쓰므로 중계 서버가 센 값을 보여 준다)
 // 두 한도 중 더 많이 찬 쪽으로 바를 채운다. 읽지 못하면 추정하지 않고 '확인 불가'로 둔다
@@ -1584,17 +1597,26 @@ async function setOrigin(o, refold = true) {
     const rows = road.rows.filter((r) => byId[r.id]); // 병상 정보를 새로 받았을 때 목록에서 빠진 곳은 제외
     if (!rows.length) { setStatus('계산할 응급실이 없어요.', true); return; }
     // 실효 도착 시간은 '가능 확인' 병원끼리만 계산한다 (거절된 뒤 갈 다음 병원도 이 안에서 고른다)
-    const candidates = rows.filter((r) => judge[r.id].tier === 'ok').slice(0, MAX_CANDIDATES);
+    let candidates = rows.filter((r) => judge[r.id].tier === 'ok').slice(0, MAX_CANDIDATES);
+    let pairSkip = 0;
     let T = {};
     if (candidates.length > 1) {
       setStatus('병원 사이 이동 시간을 계산하는 중…', 'busy');
       const live = await liveBetween(candidates, fails, (d, n) => { if (my === runId) setStatus(`병원 사이 이동 시간을 계산하는 중… (${d}/${n})`, 'busy'); });
       if (my !== runId) return;
-      if (fails.pairs.length) return failed();
       T = live.T;
+      if (fails.pairs.length) {
+        // 12-17: 병원 사이 구간이 일부 빠지면 그 구간만 '다음 병원' 후보에서 뺀다. 다른 후보로 가는 구간이 하나도 없는 병원은
+        //        거절됐을 때 시간을 잴 수 없으므로 순위에서 뺀다(13번째 이후 병원처럼 목록에만). 모두 그렇다면 예전처럼 실패 창
+        const linked = (c) => candidates.some((d) => d.id !== c.id && Number.isFinite(T[c.id]?.[d.id]));
+        const keep = candidates.filter(linked);
+        if (!keep.length) return failed();
+        pairSkip = new Set(fails.pairs.filter(([a, b]) => a && b).map(([a, b]) => [a, b].sort().join('|'))).size;
+        candidates = keep;
+      }
     }
     liveT = T;
-    const ranked = evaluate(candidates, between, probAt, { delayMin: DELAY_MIN, depth: DEPTH });
+    const ranked = evaluate(candidates, (a, b) => (Number.isFinite(liveT[a]?.[b]) ? liveT[a][b] : Infinity), probAt, { delayMin: DELAY_MIN, depth: DEPTH });
     const rowById = Object.fromEntries(rows.map((r) => [r.id, r]));
     for (const r of ranked) Object.assign(rowById[r.id], r); // 순위 계산 결과(실효 시간·거절 확률·다음 병원)를 같은 줄에 붙인다
     view = { rows, byId: rowById };
@@ -1603,6 +1625,7 @@ async function setOrigin(o, refold = true) {
     if (road.nearestM > 20000) notes.push('가장 가까운 응급실도 직선 20km 넘게 떨어져 있어요(서울·인천·경기 밖이면 결과가 맞지 않아요).');
     $('quotaLast').textContent = usage.multi + usage.single === 0 ? '이번 검색: 5분 안에 받은 길찾기 결과를 다시 썼어요(요청 0번)'
       : `이번 검색: 다중 목적지 ${usage.multi}번 · 자동차 ${usage.single}번`;
+    if (pairSkip) notes.push(`병원 사이 길찾기 ${pairSkip}구간을 받지 못해 그 구간은 빼고 계산했어요.`);
     if (!fresh) notes.push('병상 정보를 새로 받지 못해 갖고 있던 정보로 계산했어요.');
     if (sinceObsMin() > 30) notes.push(`병상 정보가 ${Math.round(sinceObsMin())}분 전 것이에요.`);
     if (!sev) notes.push('질환 표시·메시지를 읽지 못해 병상만으로 계산했어요.');
