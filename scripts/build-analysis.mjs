@@ -11,6 +11,7 @@ import { parseCSV } from '../engine/csv.mjs';
 import { buildModel, makeRejectProb, makeAverageOnlyProb, isRejectState, STALE_MIN } from '../engine/model.mjs';
 import { kstHour, kstDate, formatKST, parseKST } from '../engine/time.mjs';
 import { makeRng, dayBootstrap, tally, quantile, kstDayStart, weekIndex, WEEK0, seasonOf } from '../engine/analysis.mjs';
+import { restrictStats } from './analysis-restrict.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, arr) => (a.startsWith('--') ? [...acc, [a.slice(2), arr[i + 1]?.startsWith('--') ? true : arr[i + 1] ?? true]] : acc), []));
 const dataDir = args.data ?? 'data', outFile = args.out ?? 'docs/analysis.json';
@@ -148,6 +149,7 @@ const out = {
   day: today, createdAt: new Date().toISOString(),
   data: { from: formatKST(T0), to: formatKST(T1), days: new Set(valid.map((r) => kstDate(r.t))).size, snapshots: new Set(valid.map((r) => r.t)).size, rows: valid.length, hospitals: new Set(valid.map((r) => r.hpid)).size },
   full, lag, msg, valid: { lead: LEAD, splits: valid4 },
+  restrict: restrictStats({ dataDir, cutoff, H, bedRows: valid, rng }),
 };
 writeFileSync(outFile, JSON.stringify(out));
 console.log(`분석: ${out.data.from} ~ ${out.data.to} (${out.data.days}일, ${out.data.rows}줄) → ${outFile} (${((Date.now() - t0) / 1000).toFixed(1)}초)`);

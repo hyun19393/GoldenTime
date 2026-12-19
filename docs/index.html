@@ -1223,6 +1223,39 @@ function ciTable(rows, { head = '이름', max } = {}) {
   return `<div class="scrollx" tabindex="0"><table><tr><th>${esc(head)}</th><th class="num">비율</th><th class="num hide-sm">95% 구간</th></tr>` +
     rows.map((r) => `<tr><td>${esc(r.name)}${r.sub ? ` <span class="sub">${esc(r.sub)}</span>` : ''}</td><td class="num"><span class="hbar" style="width:${Math.round(((r.p ?? 0) / mx) * 60)}px"></span>${fmtP(r.p)}</td><td class="num hide-sm">${ciText(r)}</td></tr>`).join('') + '</table></div>';
 }
+// ⑤ 수용 제한 (2026-12-20, scripts/analysis-restrict.mjs) — 소방청이 환자별로 세지 않는 수용곤란 통보를 공공데이터 메시지로 대신 본다
+function restrictHTML(R, n) {
+  const T = R.time, f1 = (x) => (x ?? 0).toFixed(1), sido3 = (s) => s.replace(/특별시|광역시|도$/g, '');
+  const SIDO = ['서울특별시', '인천광역시', '경기도'];
+  let h = `<section class="card"><h2>⑤ 수용 제한</h2><p class="lead">병원이 공공데이터에 올린 <b>수용 제한 메시지</b>(받기 어렵다는 낱말이 있는 글, 질환 항목의 불가·부족 글)로 지역·병원별 제한을 봤어요. 메시지 기간 <b>${esc(formatKST(Date.parse(R.from)).slice(0, 16))} ~ 어제 24시</b>, 질환 표시 ${esc(R.severe.from.slice(0, 16))} ~ ${esc(R.severe.to.slice(0, 16))}(수집 ${n(R.severe.snaps)}번).</p>` +
+    '<p class="note">메시지는 1시간마다 모아요. 그래서 걸린 시각·풀린 시각은 1시간 안쪽 오차가 있어요. \'문의 후 이송\'처럼 안내만 있는 글은 제한으로 세지 않았어요. 소방청은 병원의 수용곤란 통보를 환자별로 세지 않아, 이 통계는 병원이 스스로 올린 글만 본 것이에요.</p>';
+
+  h += `<h3>5-1. 지역·병원별 제한 시간</h3><p class="note">응급실 × 1시간 칸 중 제한 메시지가 하나라도 걸려 있던 비율이에요. 전체 <b>${fmtP(T.all.p)}</b> (95% 구간 ${ciText(T.all)}), 한 응급실에 평균 ${f1(T.allAvgN)}건이 걸려 있었어요. 진료과 하나만 막는 글도 세서, 진료과가 많은 큰 병원일수록 높게 나와요. 응급실 전체를 막는 글만 보면 ${fmtP(T.erAll.p)} (${ciText(T.erAll)}).</p>` +
+    `<div class="scrollx" tabindex="0"><table><tr><th>묶음</th><th class="num">제한 시간</th><th class="num hide-sm">95% 구간</th><th class="num">평균 건수</th><th class="num hide-sm">새 글/응급실·주</th></tr>` +
+    [...T.bySido.map((d) => ({ ...d, name: `${d.sido} (${d.hosp}곳)`, nw: d.newPerErWeek })), ...T.byClass.map((d) => ({ ...d, name: `${d.cls} (${d.hosp}곳)` }))]
+      .map((d) => `<tr><td>${esc(d.name)}</td><td class="num"><span class="hbar" style="width:${Math.round(d.p * 60)}px"></span>${fmtP(d.p)}</td><td class="num hide-sm">${ciText(d)}</td><td class="num">${f1(d.avgN)}</td><td class="num hide-sm">${d.nw != null ? f1(d.nw) : '–'}</td></tr>`).join('') + '</table></div>' +
+    '<h4>시군구 상위 10곳</h4>' + ciTable(T.bySiTop.map((d) => ({ ...d, name: d.si, sub: `응급실 ${d.hosp}곳 · 평균 ${f1(d.avgN)}건` })), { head: '시군구', max: 1 }) +
+    '<h4>응급실 상위 15곳</h4>' + ciTable(T.hospTop.map((d) => ({ ...d, sub: `${d.si} · ${d.cls} · 평균 ${f1(d.avgN)}건` })), { head: '응급실', max: 1 }) +
+    `<p class="note">제한 시간이 같으면 평균 건수가 많은 곳을 앞에 뒀어요. ${T.hospNever}곳은 이 기간에 제한 메시지가 한 번도 없었어요. 새 글/응급실·주 = 수집 첫날 이미 걸려 있던 글을 뺀 새 제한 메시지 수 ÷ 응급실 수 ÷ ${f1(T.weeks)}주.</p>`;
+
+  h += '<h3>5-2. 질환별 지역 공백</h3><p class="note">27개 항목마다, 수집할 때 \'가능\'으로 표시한 응급실이 몇 곳이었는지 봤어요(정보미제공은 \'가능\'으로 세지 않음). 시도 칸 = 중앙값 / 가장 적을 때. 오른쪽 = 응급실이 있는 시군구 중 수집의 절반 넘게 \'가능\' 병원이 0곳이던 시군구 수예요. 옆 시군구로 가면 되는지는 따지지 않았어요.</p>' +
+    `<div class="scrollx" tabindex="0"><table><tr><th>항목</th>${SIDO.map((s) => `<th class="num">${sido3(s)}</th>`).join('')}<th class="num">0곳인 시군구</th></tr>` +
+    R.gaps.map((g) => { const by = Object.fromEntries(g.sido.map((x) => [x.sido, x])); const low = g.sido.some((x) => x.min != null && x.min <= 2);
+      return `<tr><td>${esc(g.label)}</td>${SIDO.map((s) => { const x = by[s]; return `<td class="num">${x ? `${x.median ?? '–'} / ${x.min != null && x.min <= 2 ? `<b>${x.min}</b>` : x.min ?? '–'}` : '–'}</td>`; }).join('')}<td class="num">${g.siMostlyZero.length ? `<details><summary>${g.siMostlyZero.length} / ${g.siTotal}</summary><span class="sub">${esc(g.siMostlyZero.map((x) => x.si).join(', '))}</span></details>` : `0 / ${g.siTotal}`}</td></tr>`; }).join('') + '</table></div>' +
+    `<p class="note">굵은 숫자 = 시도 전체에서 '가능' 병원이 2곳 이하로 줄어든 적이 있는 항목이에요. 시도 안에서 '가능' 병원이 0곳이던 수집은 이 기간에 없었어요. 수집 첫 주(10-25~11-01)는 경기만 모았고, 시도 기록이 절반 넘게 빠진 수집 ${n(R.severe.skipped)}번(시도 기준)은 뺐어요.</p>`;
+
+  const RL = R.reasons.list;
+  h += `<h3>5-3. 사유 낱말 분류 <span class="pill">추정</span></h3><p class="note">공공데이터에는 사유 칸이 없어서, 서로 다른 메시지 ${n(R.reasons.n)}건의 글에 들어 있는 낱말로 나눴어요. 정해 둔 낱말 규칙이라 틀릴 수 있고, 한 글이 여러 사유에 들 수 있어요(합이 100%를 넘음).</p>` +
+    ciTable(RL.map((d) => ({ ...d, name: d.k, sub: `${n(d.count)}건` })), { head: '사유 (추정)' }) +
+    '<p class="note">낱말: 인력(의료진·전문의·당직·휴진 등) · 병상·과밀(병상·중환자실·포화·full 등) · 장비·시설(장비·CT·MRI·점검·공사 등) · 수술·처치 중 · 시간·대상 조건(야간·주말·소아·신환 등). 어느 것에도 안 걸리면 \'사유 적지 않음\'(예: \'불가능메세지등록\').</p>';
+
+  const C = R.conflict, fl = (x) => `가능 ${n(x.Y)} · 불가능 ${n(x.N)} · 정보미제공 ${n(x['-'])}`;
+  h += '<h3>5-4. 표시와 다른 신호</h3>' +
+    `<p class="note"><b>질환 \'불가\' 메시지가 걸린 동안 그 항목이 \'가능\'으로 표시된 비율: ${fmtP(C.itemNo.p)}</b> (95% 구간 ${ciText(C.itemNo)}; ${fl(C.itemNo.flag)}, 병원×수집). 불가·부족 글을 모두 보면 ${fmtP(C.itemAll.p)} (${ciText(C.itemAll)}).</p>` +
+    (C.erBeds ? `<p class="note"><b>응급실 전체 수용곤란 메시지가 걸린 동안 남은 병상이 1개 이상이던 비율: ${fmtP(C.erBeds.p)}</b> (95% 구간 ${ciText(C.erBeds)}, 기록 ${n(C.erBeds.n)}건, 입력 60분 안). 병상 숫자만 보면 이런 제한을 알 수 없다는 뜻이에요.</p>` : '') +
+    '<p class="note">웹앱에서는 이런 병원을 \'확인 필요\'(전화로 확인할 곳)로 둬요: \'가능\' 표시인데 \'불가\' 메시지가 걸린 질환, 병상은 있는데 응급실 전체·관련 진료과 제한 메시지가 걸린 곳. 다만 \'확인 필요\'여도 남은 병상이 0 이하면 \'불가 표시\'예요.</p>';
+  return h + '</section>';
+}
 let analysis;
 async function showAnalysis() {
   if (inited.analysis) return;
@@ -1267,6 +1300,7 @@ async function showAnalysis() {
       '<p class="note">막대 = 실제로 꽉 찬 비율, 아래 숫자 = 예측 확률 구간(%). 막대가 구간 안에 들어오면 확률이 믿을 만해요.</p>' +
       (last.appSaysOk ? `<p class="note">지금 병상이 1개 이상일 때 ${V.lead}분 뒤 실제로 꽉 찬 비율 ${fmtP(last.appSaysOk.actual)}, 우리 예측 평균 ${fmtP(last.appSaysOk.pred)}.</p>` : '') : '') +
     '<p class="note">병상 부분만 검증했어요. 웹앱 v3의 질환 표시가 바뀔 확률까지 합친 최종 확률은 여기서 검증하지 않아요.</p></section>';
+  if (A.restrict) h += restrictHTML(A.restrict, n);
   $('anaBody').innerHTML = h;
 }
 

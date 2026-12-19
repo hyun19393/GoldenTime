@@ -270,16 +270,31 @@
   .links a { min-height: 44px; display: inline-flex; align-items: center; padding: 0; }
 
   /* 모드 전환: 알약 모양 칸 + 미끄러지는 흰 손잡이 */
-  .seg { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 2px; border-radius: 999px; background: var(--neutral-bg); flex: none; }
+  .seg { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr 1fr; padding: 2px; border-radius: 999px; background: var(--neutral-bg); flex: none; }
   .seg button { position: relative; z-index: 1; min-height: 44px; padding: 0 12px; border-radius: 999px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; }
   .seg button[aria-checked="true"] { color: var(--ink); }
   .seg button:active { transform: none; }
-  .seg-thumb { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); border-radius: 999px; background: var(--surface);
+  .seg-thumb { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 3); border-radius: 999px; background: var(--surface);
     box-shadow: 0 1px 3px rgba(0, 0, 0, .14), 0 0 0 .5px rgba(0, 0, 0, .04); transition: transform .35s var(--ease); }
-  body[data-mode="dev"] .seg-thumb { transform: translateX(100%); }
+  body[data-mode="ems"] .seg-thumb { transform: translateX(100%); }
+  body[data-mode="dev"] .seg-thumb { transform: translateX(200%); }
 
   /* 모드별로 보이는 것: 사용자 모드는 작은 글씨·계산 근거를 숨기고, 개발자 모드는 모두 보인다 */
   body[data-mode="user"] .dev, body[data-mode="dev"] .user { display: none !important; }
+  /* v4 구급대원 모드: 개발자 모드 화면에서 개발용(.devonly)을 빼고, 구급대원용(.ems)을 더한다 */
+  body[data-mode="ems"] :is(.user, .devonly), body:not([data-mode="ems"]) .ems { display: none !important; }
+  body[data-mode="ems"] .acts > a[href^="tel:"] { order: -1; }
+  body[data-mode="ems"] ol.hl .tags a.tag.tel { color: var(--accent); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin: -6px 0; }
+  body[data-mode="ems"] ol.hl .tags a.tag.tel svg { width: 15px; height: 15px; }
+  .tag.warn2 { background: var(--low-bg, #FFF4E5); color: var(--low-ink, #8A4B00); }
+  .ktas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .ktas label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 22px; background: var(--neutral-bg); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .ktas input { margin: 0; }
+  .ktas label:has(input:checked) { background: var(--accent); color: #fff; }
+  details.tq { margin-top: 10px; } details.tq ul { margin: 6px 0 0; padding-left: 18px; } details.tq li { margin: 3px 0; } details.tq .eqs { font-weight: 600; margin-top: 6px; }
+  #uApp .u-what ul { margin: 6px 0 0; padding-left: 18px; } #uApp .u-what li { margin: 2px 0; }
+  #uApp .u-119b { white-space: pre-wrap; font: inherit; font-size: 14px; line-height: 20px; margin: 10px 0 0; padding: 12px; border-radius: 12px; background: var(--u-surf, #F2F4F6); }
+  #uApp #u119 .u-cb a { text-decoration: none; }
   body[data-mode="user"] .card .stats { margin-top: 12px; }
   body[data-mode="user"] ol.hl > li { padding: 14px 12px; }
   body[data-mode="user"] .name { font-size: 17px; }
@@ -318,6 +333,8 @@
   }
   @media (prefers-reduced-transparency: reduce) { .topbar { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
   @media (max-width: 360px) { .tb-row h1 { font-size: 20px; } .seg button { padding: 0 9px; } .b119 { padding: 0 12px; } }
+  /* v4: 버튼이 셋이라 좁은 화면(380px 이하)의 구급대원·개발자 모드에서는 제목 글자를 화면에서만 숨긴다(화면 읽기에는 남김) */
+  @media (max-width: 380px) { body:not([data-mode="user"]) .tb-row h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 
   /* ===== v3.2 디자인: iOS 27(Liquid Glass 다듬기)과 One UI 9(떠 있는 알약·더 둥근 카드)의 원칙을 따름 (아이콘·글꼴 파일·상표는 쓰지 않음)
      1) 토대: 둥글기·간격 변수. 카드 안 요소의 둥글기 = 카드 둥글기 − 카드 가장자리까지 거리(동심 모서리), 조작 버튼·입력칸은 알약 모양
@@ -572,7 +589,7 @@
   .u-me { width: 36px; height: 36px; border-radius: 50%; background: rgba(27, 100, 218, .16); display: grid; place-items: center; pointer-events: none; }
   .u-me::after { content: ''; width: 18px; height: 18px; border-radius: 50%; background: #1B64DA; border: 3px solid #FFFFFF; box-sizing: border-box; }
   .u-bub:focus-visible, .u-best:focus-visible { outline: 3px solid #1B64DA; outline-offset: 2px; }
-  body[data-mode="dev"] :is(.u-bub, .u-best, .u-me) { display: none; }
+  body:is([data-mode="dev"], [data-mode="ems"]) :is(.u-bub, .u-best, .u-me) { display: none; }
   /* 위쪽 머리줄: 고르기 전에는 '골든타임·모드·119', 결과에서는 '질환·출발지·바꾸기·119' */
   #uApp .u-top { position: fixed; z-index: 20; top: calc(14px + env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; align-items: center; gap: 10px; }
   #uApp .u-pill { flex: 1; min-width: 0; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 18px; border-radius: 28px; background: var(--u-sheet); box-shadow: 0 2px 12px var(--u-shadow); }
@@ -833,7 +850,7 @@
 <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=42a491bd43887127ca6b4bf69b731aaf&libraries=services&autoload=false"></script>
 </head>
 <body data-mode="user">
-<script>try { if (localStorage.getItem('gt-mode') === 'dev') document.body.dataset.mode = 'dev'; } catch {}</script>
+<script>try { const m = localStorage.getItem('gt-mode'); if (m === 'dev' || m === 'ems') document.body.dataset.mode = m; } catch {}</script>
 <div class="wrap">
   <header class="topbar" id="topbar">
     <p class="copy">© 2025–2026 hyun19393 · 무단 복제·사용 금지</p>
@@ -842,6 +859,7 @@
       <div class="seg" id="modeSeg" role="radiogroup" aria-label="화면 모드">
         <span class="seg-thumb" aria-hidden="true"></span>
         <button type="button" role="radio" data-mode="user" aria-checked="true">사용자</button>
+        <button type="button" role="radio" data-mode="ems" aria-checked="false">구급대원</button>
         <button type="button" role="radio" data-mode="dev" aria-checked="false">개발자</button>
       </div>
       <a class="btn danger b119" href="tel:119" aria-label="119 전화">119</a>
@@ -868,6 +886,14 @@
         <select id="disease" aria-describedby="diseaseInfo"></select>
         <div class="stats dev" id="diseaseStats"></div>
         <p class="hint" id="diseaseInfo"></p>
+      </section>
+
+      <section class="card inp ems" aria-labelledby="ktasH">
+        <h2 id="ktasH"><span class="step">+</span>Pre-KTAS 단계 <small class="sub">안내만 · 순위에는 쓰지 않아요</small></h2>
+        <div class="ktas" id="ktas" role="radiogroup" aria-labelledby="ktasH">
+          <label><input type="radio" name="ktas" value="" checked>모름</label><label><input type="radio" name="ktas" value="1">1 소생</label><label><input type="radio" name="ktas" value="2">2 긴급</label><label><input type="radio" name="ktas" value="3">3 응급</label><label><input type="radio" name="ktas" value="4">4 준응급</label><label><input type="radio" name="ktas" value="5">5 비응급</label>
+        </div>
+        <p class="hint" id="ktasInfo" aria-live="polite">공공데이터에는 중증도별 수용 정보가 없어서, 단계는 지침 안내에만 써요. 고른 단계는 저장하지 않아요.</p>
       </section>
 
       <section class="card inp">
@@ -905,14 +931,14 @@
         </div>
       </section>
 
-      <section class="card last dev" id="distCard" hidden>
+      <section class="card last dev devonly" id="distCard" hidden>
         <h2>거리 비교: 직선 · 도로</h2>
         <div class="dsum" id="distSummary"></div>
         <div class="dist-wrap" tabindex="0" role="region" aria-label="병원별 거리 비교 표 (옆으로 밀어 보기)"><table class="dist" id="distTable"></table></div>
         <p class="hint">직선 = 두 점을 곧게 이은 거리. 도로 = 카카오 길찾기가 고른 실제 경로의 길이. 작은 숫자는 가까운 순위예요. 줄을 누르면 지도에 직선과 도로 경로가 함께 그려져요.</p>
       </section>
 
-      <div class="quota last dev" id="quota">
+      <div class="quota last dev devonly" id="quota">
         <div class="q-top">
           <span class="q-label">오늘 길찾기 사용량</span>
           <span class="q-bar" id="quotaBar" role="progressbar" aria-label="오늘 카카오 길찾기 하루 한도 사용량" aria-valuemin="0" aria-valuemax="100"><span class="q-fill" id="quotaFill"></span></span>
@@ -1114,10 +1140,10 @@
           </div>
         </div>
         <p class="u-nocall" id="uNoCall" hidden></p>
-        <p class="u-what" id="uWhatT" hidden></p>
+        <div class="u-what" id="uWhatT" hidden></div>
         <dl class="u-dl" id="uDl"></dl>
         <p class="u-near" id="uNote"></p>
-        <div class="u-x"><button type="button" id="uShare"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>병원 정보 보내기</button><button type="button" id="uNaver" hidden>네이버 지도로 길안내</button><button type="button" id="uDevGo">개발자 모드로 자세히 보기</button></div>
+        <div class="u-x"><button type="button" id="u119Open"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>119 문자 신고 준비</button><button type="button" id="uShare"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>병원 정보 보내기</button><button type="button" id="uNaver" hidden>네이버 지도로 길안내</button><button type="button" id="uDevGo">개발자 모드로 자세히 보기</button></div>
         <button type="button" class="u-more u-more-s" id="uMoreS">다른 병원 모두 보기<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
       </div>
       <div class="u-bar">
@@ -1157,6 +1183,19 @@
       <a id="uCallTel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>전화로 확인하기</a>
     </div>
     <p class="u-cnum" id="uCnum"></p>
+  </section>
+  <section class="u-call" id="u119" role="dialog" aria-modal="true" aria-labelledby="u119t" aria-describedby="u119s" tabindex="-1" hidden>
+    <div class="u-grab" aria-hidden="true"></div>
+    <h2 class="u-ct2" id="u119t">119 문자 신고 카드</h2>
+    <p class="u-cs" id="u119s">아래 글을 119에 문자로 보낼 수 있어요. 보내기는 문자 앱에서 직접 눌러요.</p>
+    <div class="u-scr">
+      <dl class="u-dl" id="u119dl"></dl>
+      <pre class="u-119b" id="u119b" aria-label="보낼 글"></pre>
+    </div>
+    <div class="u-cb" id="u119cb">
+      <button type="button" id="u119x">닫기</button>
+      <a id="u119go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>문자 앱 열기</a>
+    </div>
   </section>
 </div>
 
@@ -1427,14 +1466,14 @@ async function refreshQuota() {
     quotaDay = day;
     const ratio = Math.max(used.multi / limits.multi, used.single / limits.single);
     const shown = Math.min(1, ratio);
-    $('quota').className = 'quota last dev' + (ratio >= QUOTA_HIGH ? ' high' : ratio >= QUOTA_MID ? ' mid' : '');
+    $('quota').className = 'quota last dev devonly' + (ratio >= QUOTA_HIGH ? ' high' : ratio >= QUOTA_MID ? ' mid' : '');
     $('quotaFill').style.width = `${(shown * 100).toFixed(1)}%`;
     $('quotaBar').setAttribute('aria-valuenow', String(Math.floor(shown * 100)));
     $('quotaPct').textContent = ratio > 0 && ratio < 0.01 ? '1% 미만' : `${Math.floor(shown * 100)}%`;
     $('quotaText').textContent = `다중 목적지 ${n(used.multi)}/${n(limits.multi)} · 자동차 ${n(used.single)}/${n(limits.single)} · 매일 0시(한국 시간) 초기화`;
   } catch {
     if (my !== quotaSeq) return;
-    $('quota').className = 'quota last dev unknown';
+    $('quota').className = 'quota last dev devonly unknown';
     $('quotaFill').style.width = '0';
     $('quotaBar').removeAttribute('aria-valuenow');
     $('quotaPct').textContent = '확인 불가';
@@ -1717,6 +1756,12 @@ function tagsHtml(id, since) {
     out.push(u === w ? `<span class="tag ${c}">${esc(w)}</span>` : `<span class="tag ${c} dev">${esc(w)}</span><span class="tag ${c} user">${esc(u)}</span>`);
   }
   if (note) out.push(note);
+  // v4 구급대원 모드(P3): 병원 입력 시각과 '표시와 다른 신호'를 줄에 바로 (개발자 모드는 원래대로)
+  if (h.ageMin != null && cls !== 'stale') out.push(`<span class="tag gray ems">입력 ${esc(ago(h.ageMin + since))}</span>`);
+  if (h.hvec != null && h.hvec >= 1 && cls !== 'stale' && j.rel.some((m) => m.scope === 'er' && m.block && !m.contact)) out.push('<span class="tag warn2 ems">⚠ 병상은 있는데 응급실 수용곤란 메시지</span>');
+  if (j.why.includes("'가능' 표시와 '불가' 메시지가 서로 달라요")) out.push('<span class="tag warn2 ems">⚠ 표시와 메시지가 달라요</span>');
+  // 구급대원 모드: 모든 병원 줄에서 바로 전화 (전화가 길안내보다 앞)
+  if (h.tel) out.push(`<a class="tag tel ems" href="${esc(telHref(h.tel))}" aria-label="${esc(h.name)} 전화 ${esc(h.tel)}">${IC.phone}전화</a>`);
   // 사용자 모드: '전화로 먼저 확인할 곳'은 줄에서 바로 전화
   if (j.tier === 'check' && h.tel) out.push(`<a class="tag tel user" href="${esc(telHref(h.tel))}" aria-label="${esc(h.name)} 전화 ${esc(h.tel)}">${IC.phone}전화</a>`);
   return out.join('');
@@ -1808,7 +1853,7 @@ function render() {
   let nth = 0;
   const item = (r, head, meta, cls = '', extra = '') => `<li data-id="${esc(r.id)}" style="--i:${Math.min(nth++, 12)}"${cls ? ` class="${cls}"` : ''}>
       <div class="top" role="button" tabindex="0" aria-expanded="false"><span class="name" title="${esc(byId[r.id].fullName)}">${head}</span>${meta}</div>
-      <div class="meta dev">직선 ${km(r.straightM)} · 도로 ${km(r.roadM)}</div>
+      <div class="meta dev devonly">직선 ${km(r.straightM)} · 도로 ${km(r.roadM)}</div>
       <div class="tags">${tagsHtml(r.id, since)}${extra}</div>
       <div class="detail" hidden></div>
     </li>`;
@@ -1861,11 +1906,45 @@ const naviHref = (h) => `https://map.kakao.com/link/to/${encodeURIComponent(Stri
 // 길안내 · 전화 버튼
 const actsHtml = (h, telLabel = '전화') => `<div class="acts"><a class="btn primary" href="${esc(naviHref(h))}" target="_blank" rel="noopener noreferrer">${IC.navi}카카오맵 길안내</a>` +
   (h.tel ? `<a class="btn" href="${telHref(h.tel)}">${IC.phone}${esc(telLabel)}</a>` : '') + '</div>';
+// v4: 시간 옆 '?'를 누르면 계산에 넣은 시간과 넣지 않은 시간을 자세히 (simple = 사용자 모드용 쉬운 말)
+function probParts(id, leadMin) {
+  const h = byId[id], since = sinceObsMin();
+  const pBed = rejectProb({ hpid: id, hvec: h.hvec ?? NaN, ageMin: h.ageMin == null ? Infinity : h.ageMin, leadMin: leadMin + since, hourKST: kstHour(obsMs) }).p;
+  let pFlip = 0, st = null;
+  if (sev && disease.items.length) { st = stability(sev.hosp[id], disease); pFlip = flipProb2(leadMin + sevAgeMin(), st.stable, st.unstable); }
+  return { pBed, pFlip, st, since, age: h.ageMin };
+}
+const OMIT = '넣지 않은 시간: 받아 준 뒤 진료가 시작되기까지, 출발 준비, 119 신고부터 현장 출발까지(믿을 만한 자료가 없어 보류). 구급차와 일반 차의 속도 차이, 가는 동안 바뀌는 교통도 넣지 않았어요.';
+function timeDetail(r, simple) {
+  if (!r || !view) return '';
+  const h = byId[r.id], li = [];
+  if (isCall(r)) {
+    li.push(`전화로 받아 주는지 확인 <b>${CALL_MIN}분</b>${simple ? '' : ' (광역상황실·응급실 수용 문의 기록의 1곳당 시간 2.95~4.2분에서 정함)'}`);
+    li.push(`차로 이동 <b>${fmin(r.travelMin)}</b> (카카오 실시간 길찾기, 지금 출발 기준)`);
+    li.push(`이 병원은 받아 줄지 공공데이터로 알 수 없어 거절 확률을 붙이지 않았어요${judge[r.id]?.why.length ? ` (${esc(judge[r.id].why.map(simple ? plainWhy : (w) => w).join(', '))})` : ''}.`);
+    if (noCall) li.push(`안 받아 주면: 전화한 ${CALL_MIN}분 뒤에 ${esc(noCall.name)}${ro(noCall.name)} — ${CALL_MIN}분 + 실효 도착 시간 ${fmin(noCall.min - CALL_MIN)}(${CALL_MIN}분 늦게 출발한다고 보고 거절 확률도 다시 계산) = <b>${fmin(noCall.min)}</b>`);
+    return `<ul>${li.map((x) => `<li>${x}</li>`).join('')}</ul><p class="eqs">받아 주면 = ${CALL_MIN} + ${min1(r.travelMin)} = ${fmin(r.callMin)}</p><p class="meta">${OMIT}</p>`;
+  }
+  const P = probParts(r.id, r.travelMin), p = r.pReject, next = r.chain?.[1];
+  const nextEff = p > 1e-9 && next ? r.extraMin / p - DELAY_MIN : null;
+  const bedLine = h.hvec == null ? '병상 정보 없음' : `지금 남은 병상 ${h.hvec <= 0 ? (simple ? '없음' : h.hvec) : `${h.hvec}개`}`;
+  const ageLine = P.age == null ? '병원 입력 시각 모름' : simple ? `병원이 ${fmin(Math.round(P.age + P.since))} 전에 입력한 정보` : `병원 입력 ${min1(P.age)}분 + 수집 뒤 ${min1(P.since)}분 + 이동 ${min1(r.travelMin)}분 = 도착 때 약 ${fmin(Math.round(P.age + P.since + r.travelMin))} 지난 정보로 예측`;
+  li.push(`차로 이동 <b>${fmin(r.travelMin)}</b> (카카오 실시간 길찾기, 지금 출발 기준)`);
+  const pf = (x) => (simple ? pct(x) : x < 0.0001 ? '0.01% 미만' : `${(x * 100).toFixed(x < 0.01 ? 2 : 1)}%`);
+  li.push(`도착할 때 받아 주지 못할 확률 <b>${pf(p)}</b> — ${bedLine}, ${ageLine}` +
+    (simple ? '' : `<br>병상 거절 확률 ${pf(P.pBed)}${P.st ? ` · 질환 '가능' 표시가 도착 전에 바뀔 확률 ${pf(P.pFlip)} (항목 ${disease.items.length}개 중 24시간 그대로 ${P.st.stable}개)` : ''}`));
+  if (next) li.push(`거절되면: 다시 출발까지 <b>${DELAY_MIN}분</b>${simple ? '' : ' (도착 보고 통화 약 1.7분 + 응급실 수용 판단 약 2.55분)'} + ${esc(next.name)}${simple ? `까지 차로 ${fmin(next.travelMin)}` : `의 실효 도착 시간 ${nextEff != null ? fmin(nextEff) : '–'} (이동 ${fmin(next.travelMin)}, 그곳 거절 확률 ${pf(next.p)})`}`);
+  if (!simple && r.unresolved > 0.0005) li.push(`세 곳 모두 거절될 확률 ${pf(r.unresolved)} (세 번째 병원은 받아 준다고 보고 계산을 끝내요)`);
+  const eq = next && nextEff != null ? `실효 도착 시간 = ${min1(r.travelMin)} + ${(p * 100).toFixed(p < 0.01 ? 2 : 1)}% × (${DELAY_MIN} + ${min1(nextEff)}) = ${fmin(r.effectiveMin)}` : `실효 도착 시간 = ${fmin(r.effectiveMin)}`;
+  return `<ul>${li.map((x) => `<li>${x}</li>`).join('')}</ul><p class="eqs">${eq}</p><p class="meta">${OMIT}</p>`;
+}
 function detailHtml(r) {
   const h = byId[r.id], j = judge[r.id];
   const out = [actsHtml(h, h.tel)]; // 길안내·전화가 먼저 (펼친 내용이 길어도 바로 누를 수 있게)
   if (r.chain?.length > 1) out.push('<div class="dev"><b>여기서 받아 주지 않으면</b><ol class="chain">' + r.chain.slice(1).map((s) => `<li>${esc(s.name)} <span class="meta">${fmin(s.travelMin)} 더 · 거절 확률 ${pct(s.p)}</span></li>`).join('') +
     '</ol>' + (r.unresolved > 0.05 ? `<span class="meta">세 곳 모두 거절될 확률 ${pct(r.unresolved)}</span>` : '') + '</div>');
+  const tq = timeDetail(r, false);
+  if (tq) out.push(`<details class="tq dev"><summary>? 시간 계산 자세히</summary>${tq}</details>`);
   if (j.tier !== 'ok') out.push(`<div><b>${tierName(j.tier)}</b>: ${esc(j.why.join(' · '))}</div>`);
   if (j.tier === 'ok' && sev && disease.items.length) { const st = stability(sev.hosp[r.id], disease); out.push(`<div class="meta dev">${st.unstable ? "'가능' 표시가 최근 24시간 안에 바뀌었거나 병상이 급히 줄고 있어요. 도착 전에 바뀔 가능성을 더 크게 계산했어요." : "'가능' 표시가 24시간 넘게 그대로예요."}</div>`); }
   // 수술실·중환자실·장비: 병원이 공공데이터에 알린 값 그대로. 순위·확률에는 쓰지 않는다 (2026-11-15 기록 검증에서 유의한 관계 없음)
@@ -2219,6 +2298,7 @@ function uRender() {
       ? `전화로 받아 주는지 확인 <b>${CALL_MIN}분</b> + 차로 이동 <b>${fmin(top.travelMin)}</b> = <b>${fmin(tt)}</b><br>이 병원은 ${why ? `${esc(why)} 때문에 ` : ''}받아 줄지 알 수 없어요. 전화 시간은 실제 병원 수용 문의 기록의 1곳당 평균 시간이에요.` +
         (noCall ? ` 안 받아 주면 전화한 ${CALL_MIN}분 뒤에 ${esc(noCall.name)}${ro(noCall.name)} 가요: ${CALL_MIN}분 + 실효 도착 시간 ${fmin(noCall.min - CALL_MIN)} = ${fmin(noCall.min)}.` : '')
       : `차로 이동 <b>${fmin(top.travelMin)}</b> + 거절될 때 대비 <b>${top.extraMin >= 0.05 ? fmin(top.extraMin) : '0분'}</b> = <b>${fmin(top.effectiveMin)}</b><br>이 병원이 받아 주지 못할 확률(${pct(top.pReject)})만큼, 다른 병원으로 다시 가는 시간을 더했어요. 확률은 그동안 모은 기록의 통계로 계산해요.`;
+    $('uWhatT').innerHTML += timeDetail(top, true);
     $('uPeekT').innerHTML = `<b>${esc(top.name)}</b><span>${fmin(tt)}</span>`;
     const bed = h.hvec == null ? '정보 없음' : h.hvec <= 0 ? '없음' : `${h.hvec}개`;
     const rows = [];
@@ -2402,6 +2482,74 @@ $('uShare').addEventListener('click', async () => {
   try { if (navigator.share) { await navigator.share({ title: '추천 응급실', text }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(text); uToast('복사했어요. 메시지 앱에 붙여 넣으세요.'); } catch { uToast('복사하지 못했어요.'); }
 });
+// ---------- v4 구급대원 모드: Pre-KTAS 단계 안내 (순위에는 쓰지 않음, 저장하지 않음)
+// 근거: 보건복지부·소방청 응급환자 이송체계(2026-02 시범사업 → 09 전국 시·도 이송지침). 지역마다 절차가 다르고 지침 원문의 병원 목록은 공개 여부를 확인하지 못함
+const KTAS_INFO = {
+  '': '공공데이터에는 중증도별 수용 정보가 없어서, 단계는 지침 안내에만 써요. 고른 단계는 저장하지 않아요.',
+  hi: '<b>Pre-KTAS 1~2단계</b>: 이송 지침에서 광역상황실이 병원을 골라 수용을 묻는 대상이에요(서울·인천·경기마다 연락 절차가 달라요). 심정지·중증외상 같은 최중증은 지역 지침이 미리 정한 병원으로 바로 이송해요 — 이 앱은 그 병원 목록을 알지 못해요. 아래 순위는 참고로 쓰세요.',
+  lo: '<b>Pre-KTAS 3~5단계</b>: 구급대가 이송 지침과 의료자원 현황을 보고 직접 병원을 골라요. 아래 순위는 공공데이터(병상·질환 표시·메시지)로 계산한 것이라, 지역 지침의 병원 목록과 당직 전문의는 반영하지 않아요.',
+};
+for (const r of document.querySelectorAll('#ktas input')) r.addEventListener('change', () => {
+  const v = r.value; $('ktasInfo').innerHTML = KTAS_INFO[v === '' ? '' : Number(v) <= 2 ? 'hi' : 'lo'];
+});
+
+// ---------- v4 P5: 119 문자 신고 카드 (사용자 모드). 카드를 먼저 보여 주고, '문자 앱 열기'를 눌러야 문자 앱이 열린다. 보내기는 문자 앱에서 사용자가 직접
+// 주소는 카카오 지도 SDK(Geocoder)로 이 브라우저에서만 바꾸고, 화면과 문자 글에만 쓴다. 저장하지 않고 우리 중계 서버로 보내지 않는다
+let u119Addr = { key: '', text: '' }, u119From = null, u119Hist = false;
+function u119Body() {
+  const best = view ? topRow() : null, h = best && byId[best.id];
+  const where = u119Addr.text ? (origin.label && origin.label !== '현재 위치' && !u119Addr.text.includes(origin.label) ? `${origin.label} (${u119Addr.text})` : u119Addr.text) : origin.label;
+  const dis = sev && disease.id !== 'none' ? dShort() : '모름';
+  return [
+    '119 신고합니다. 응급환자가 있어요.',
+    `의심 질환: ${dis}`,
+    `위치: ${where}${origin.label === '현재 위치' ? ' (휴대폰 현재 위치)' : ''}`,
+    h ? `앱 추천 병원: ${h.name}${isCall(best) ? ' (받아 줄지 전화 확인 필요)' : ''}` : '',
+    '(골든타임 앱에서 보냄)',
+  ].filter(Boolean).join('\n');
+}
+function u119Fill() {
+  const best = view ? topRow() : null, h = best && byId[best.id];
+  const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  $('u119dl').innerHTML = row('의심 질환', esc(sev && disease.id !== 'none' ? dShort() : '모름')) +
+    row('위치', esc(u119Addr.text || (u119Addr.key ? '주소를 찾지 못했어요 · ' : '주소 찾는 중… · ') + origin.label)) +
+    (h ? row('추천 병원', `${esc(h.name)} · ${fmin(tOf(best))}${isCall(best) ? ' (전화 확인 필요)' : ''}`) : '') +
+    row('병상 정보', h?.ageMin == null ? '입력 시각 모름' : `병원 입력 ${ago(h.ageMin + sinceObsMin())}`);
+  const body = u119Body();
+  $('u119b').textContent = body;
+  $('u119go').href = `sms:119?&body=${encodeURIComponent(body)}`; // 아이폰·안드로이드 모두 받는 형식
+  $('u119go').setAttribute('aria-label', '문자 앱 열기, 받는 곳 119');
+}
+function u119Open() {
+  if (!view || !origin) return;
+  const key = `${origin.lat.toFixed(5)},${origin.lon.toFixed(5)}`;
+  if (u119Addr.key !== key) {
+    u119Addr = { key: '', text: '' };
+    try {
+      new kakao.maps.services.Geocoder().coord2Address(origin.lon, origin.lat, (res, st) => {
+        u119Addr = { key, text: st === kakao.maps.services.Status.OK && res[0] ? (res[0].road_address?.address_name || res[0].address?.address_name || '') : '' };
+        if (!$('u119').hidden) u119Fill();
+      });
+    } catch { u119Addr = { key, text: '' }; }
+  }
+  u119Fill();
+  if ($('u119').hidden) { u119From = document.activeElement; if (!u119Hist) { history.pushState({ gtU: 2 }, ''); u119Hist = true; } }
+  $('uDim').hidden = false; $('u119').hidden = false;
+  for (const id of ['uTop', 'uSheet']) $(id).inert = true;
+  document.querySelector('.mapcol').inert = true;
+  $('u119').focus({ preventScroll: true });
+}
+function u119Close(fromPop = false) {
+  if ($('u119').hidden) return;
+  $('u119').hidden = true; $('uDim').hidden = true;
+  for (const id of ['uTop', 'uSheet']) $(id).inert = false;
+  document.querySelector('.mapcol').inert = false;
+  if (u119Hist) { u119Hist = false; if (!fromPop) { uBackPending++; history.back(); } }
+  if (u119From?.isConnected) u119From.focus({ preventScroll: true });
+  u119From = null;
+}
+$('u119Open').addEventListener('click', u119Open);
+$('u119x').addEventListener('click', () => u119Close());
 // 네이버 지도 길안내 (휴대폰만): 네이버 공식 URL Scheme. 앱이 없으면 안드로이드는 스토어, 아이폰은 1.5초 뒤 앱스토어
 $('uNaver').hidden = !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 $('uNaver').addEventListener('click', () => {
@@ -2479,12 +2627,12 @@ function uCallClose(fromPop = false) {
   if (uCallFrom?.isConnected) uCallFrom.focus({ preventScroll: true });
   uCallFrom = null;
 }
-addEventListener('popstate', () => { if (uBackPending) { uBackPending--; return; } if (uCallHist) { uCallHist = false; uCallClose(true); } else if (uListHist) { uListHist = false; uState('res'); $('uName').tabIndex = -1; $('uName').focus({ preventScroll: true }); } });
+addEventListener('popstate', () => { if (uBackPending) { uBackPending--; return; } if (u119Hist) { u119Hist = false; u119Close(true); return; } if (uCallHist) { uCallHist = false; uCallClose(true); } else if (uListHist) { uListHist = false; uState('res'); $('uName').tabIndex = -1; $('uName').focus({ preventScroll: true }); } });
 $('uCallX').addEventListener('click', () => uCallClose());
-$('uDim').addEventListener('click', () => uCallClose());
+$('uDim').addEventListener('click', () => { uCallClose(); u119Close(); });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || !isUser() || !$('failDlg').hidden) return;
-  if (!$('uCall').hidden) uCallClose(); else if ($('uApp').classList.contains('dsearch')) { $('uDq').value = ''; uDsearch(false); } else if (uPeeked()) uPeek(false); else if (uSt() === 'list' && view) uState('res');
+  if (!$('u119').hidden) u119Close(); else if (!$('uCall').hidden) uCallClose(); else if ($('uApp').classList.contains('dsearch')) { $('uDq').value = ''; uDsearch(false); } else if (uPeeked()) uPeek(false); else if (uSt() === 'list' && view) uState('res');
 });
 
 // 모드를 바꿀 때: 같이 쓰는 요소(검색 칸·검색 결과·병원 목록·모드 전환)를 옮기고 지도 크기를 다시 잰다
@@ -2499,7 +2647,7 @@ function uMode() {
     else { const [p, n] = uHome[id]; if (el.parentNode !== p) p.insertBefore(el, n && n.parentNode === p ? n : null); }
   }
   if (user) { if (callFor || !$('callWin').hidden) hideCall(); scrollTo(0, 0); uState(view ? (topId ? 'res' : 'list') : (uSt() === 'find' ? 'find' : 'pick')); }
-  else uCallClose();
+  else { uCallClose(); u119Close(); }
   originMarker?.setMap(user ? null : map);
   if (map) requestAnimationFrame(() => { const c = map.getCenter?.(); map.relayout(); if (c) map.setCenter(c); });
 }
@@ -2528,19 +2676,21 @@ function topAnchor() {
 }
 function setMode(mode, animate = true) {
   const a = isUser() ? null : topAnchor(); // 화면 전환 효과가 시작되기 전에 잡아야 한다 (효과 중에는 위치 찾기가 막힌다)
+  const hadFocus = $('modeSeg').contains(document.activeElement); // 모드 버튼은 사용자 모드에서 다른 곳으로 옮겨져 초점이 풀리므로 옮긴 뒤 다시 준다 (v4)
   const apply = () => {
     document.body.dataset.mode = mode;
     uMode();
     for (const b of $('modeSeg').querySelectorAll('button')) b.setAttribute('aria-checked', String(b.dataset.mode === mode));
+    if (hadFocus) $('modeSeg').querySelector(`[data-mode="${mode}"]`).focus({ preventScroll: true });
     if (a) scrollBy(0, a.el.getBoundingClientRect().top - a.top); // 보던 병원 줄·카드가 같은 자리에 남게
   };
   try { localStorage.setItem('gt-mode', mode); } catch {}
   if (animate && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply);
   else apply();
 }
-setMode(document.body.dataset.mode === 'dev' ? 'dev' : 'user', false);
+setMode(['dev', 'ems'].includes(document.body.dataset.mode) ? document.body.dataset.mode : 'user', false);
 for (const b of $('modeSeg').querySelectorAll('button')) b.addEventListener('click', () => { if (document.body.dataset.mode !== b.dataset.mode) setMode(b.dataset.mode); });
-$('modeSeg').addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const m = document.body.dataset.mode === 'dev' ? 'user' : 'dev'; setMode(m); $('modeSeg').querySelector(`[data-mode="${m}"]`).focus(); } });
+$('modeSeg').addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const M = ['user', 'ems', 'dev'], i = M.indexOf(document.body.dataset.mode); const m = M[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 3]; setMode(m); $('modeSeg').querySelector(`[data-mode="${m}"]`).focus(); } });
 // 위쪽 막대 높이를 CSS 변수로 (모드·화면 폭에 따라 줄 수가 바뀜)
 const setTbH = () => document.documentElement.style.setProperty('--tb-h', $('topbar').offsetHeight + 'px');
 setTbH(); if ('ResizeObserver' in window) new ResizeObserver(setTbH).observe($('topbar')); else addEventListener('resize', setTbH);
