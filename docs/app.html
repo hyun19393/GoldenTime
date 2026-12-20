@@ -295,6 +295,8 @@
   #uApp .u-what ul { margin: 6px 0 0; padding-left: 18px; } #uApp .u-what li { margin: 2px 0; }
   #uApp .u-119b { white-space: pre-wrap; font: inherit; font-size: 14px; line-height: 20px; margin: 10px 0 0; padding: 12px; border-radius: 12px; background: var(--u-surf, #F2F4F6); }
   #uApp #u119 .u-cb a { text-decoration: none; }
+  #uApp .u-cb > button.u-cpri { background: var(--u-btn); color: #FFFFFF; }
+  #uApp .u-cb > button[hidden] { display: none; }
   body[data-mode="user"] .card .stats { margin-top: 12px; }
   body[data-mode="user"] ol.hl > li { padding: 14px 12px; }
   body[data-mode="user"] .name { font-size: 17px; }
@@ -1194,6 +1196,7 @@
     </div>
     <div class="u-cb" id="u119cb">
       <button type="button" id="u119x">닫기</button>
+      <button type="button" id="u119copy" class="u-cpri" hidden>글 복사</button>
       <a id="u119go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>문자 앱 열기</a>
     </div>
   </section>
@@ -2496,6 +2499,7 @@ for (const r of document.querySelectorAll('#ktas input')) r.addEventListener('ch
 // ---------- v4 P5: 119 문자 신고 카드 (사용자 모드). 카드를 먼저 보여 주고, '문자 앱 열기'를 눌러야 문자 앱이 열린다. 보내기는 문자 앱에서 사용자가 직접
 // 주소는 카카오 지도 SDK(Geocoder)로 이 브라우저에서만 바꾸고, 화면과 문자 글에만 쓴다. 저장하지 않고 우리 중계 서버로 보내지 않는다
 let u119Addr = { key: '', text: '' }, u119From = null, u119Hist = false;
+const U119_PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 function u119Body() {
   const best = view ? topRow() : null, h = best && byId[best.id];
   const where = u119Addr.text ? (origin.label && origin.label !== '현재 위치' && !u119Addr.text.includes(origin.label) ? `${origin.label} (${u119Addr.text})` : u119Addr.text) : origin.label;
@@ -2519,6 +2523,9 @@ function u119Fill() {
   $('u119b').textContent = body;
   $('u119go').href = `sms:119?&body=${encodeURIComponent(body)}`; // 아이폰·안드로이드 모두 받는 형식
   $('u119go').setAttribute('aria-label', '문자 앱 열기, 받는 곳 119');
+  // PC(휴대폰이 아닌 기기)는 문자 앱이 없으므로 문자 앱 버튼 대신 글 복사만 (12-20 사용자 결정)
+  $('u119go').hidden = !U119_PHONE; $('u119copy').hidden = U119_PHONE;
+  $('u119s').textContent = U119_PHONE ? '아래 글을 119에 문자로 보낼 수 있어요. 보내기는 문자 앱에서 직접 눌러요.' : '이 기기에서는 문자를 보낼 수 없어서 글만 복사해요. 휴대폰 문자로 119에 보내세요.';
 }
 function u119Open() {
   if (!view || !origin) return;
@@ -2550,6 +2557,9 @@ function u119Close(fromPop = false) {
 }
 $('u119Open').addEventListener('click', u119Open);
 $('u119x').addEventListener('click', () => u119Close());
+$('u119copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(u119Body()); uToast('복사했어요. 휴대폰 문자로 119에 보내세요.'); } catch { uToast('복사하지 못했어요.'); }
+});
 // 네이버 지도 길안내 (휴대폰만): 네이버 공식 URL Scheme. 앱이 없으면 안드로이드는 스토어, 아이폰은 1.5초 뒤 앱스토어
 $('uNaver').hidden = !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 $('uNaver').addEventListener('click', () => {
