@@ -2507,7 +2507,7 @@ function u119Body() {
   return [
     '119 신고합니다. 응급환자가 있어요.',
     `의심 질환: ${dis}`,
-    `위치: ${where}${origin.label === '현재 위치' ? ' (휴대폰 현재 위치)' : ''}`,
+    `위치: ${where}${origin.label === '현재 위치' && u119Addr.text ? ' (현재 위치)' : ''}`,
     h ? `앱 추천 병원: ${h.name}${isCall(best) ? ' (받아 줄지 전화 확인 필요)' : ''}` : '',
     '(골든타임 앱에서 보냄)',
   ].filter(Boolean).join('\n');
