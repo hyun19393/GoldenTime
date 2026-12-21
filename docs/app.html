@@ -1248,8 +1248,10 @@ const ro = (w) => { const c = String(w).replace(/[^가-힣]+$/, '').slice(-1).ch
 const eun = (w) => { const c = String(w).replace(/[^가-힣]+$/, '').slice(-1).charCodeAt(0); return c >= 0xAC00 && (c - 0xAC00) % 28 ? '은' : '는'; };
 const km = (m) => (m == null ? '–' : `${(m / 1000).toFixed(1)}km`);
 
-const bedClass = (h, sinceObs) => {
-  if (h.hvec == null || h.ageMin == null || h.ageMin + sinceObs > STALE_MIN) return 'stale';
+// 12-21: '오래됨' 기준을 거절 확률 계산(engine/model.mjs)과 같게 — 수집 때 병원 입력이 60분을 넘었는지만 본다
+//        (전에는 수집 뒤 지난 시간까지 더해, 계산은 지금 병상 수를 쓰는데 화면은 '오래됨'인 경우가 있었다)
+const bedClass = (h, sinceObs) => { // sinceObs는 더 이상 쓰지 않음(부르는 곳은 그대로)
+  if (h.hvec == null || h.ageMin == null || h.ageMin > STALE_MIN) return 'stale';
   return h.hvec <= 0 ? 'full' : h.hvec <= 2 ? 'low' : 'ok';
 };
 const CLS_SHORT = { 권역응급의료센터: '권역센터', 지역응급의료센터: '지역센터', 지역응급의료기관: '지역기관' };
@@ -1931,7 +1933,11 @@ function timeDetail(r, simple) {
   const P = probParts(r.id, r.travelMin), p = r.pReject, next = r.chain?.[1];
   const nextEff = p > 1e-9 && next ? r.extraMin / p - DELAY_MIN : null;
   const bedLine = h.hvec == null ? '병상 정보 없음' : `지금 남은 병상 ${h.hvec <= 0 ? (simple ? '없음' : h.hvec) : `${h.hvec}개`}`;
-  const ageLine = P.age == null ? '병원 입력 시각 모름' : simple ? `병원이 ${fmin(Math.round(P.age + P.since))} 전에 입력한 정보` : `병원 입력 ${min1(P.age)}분 + 수집 뒤 ${min1(P.since)}분 + 이동 ${min1(r.travelMin)}분 = 도착 때 약 ${fmin(Math.round(P.age + P.since + r.travelMin))} 지난 정보로 예측`;
+  // 12-21: 예측에 쓰는 시간은 '수집 뒤 + 이동'뿐이다. 병원 입력 뒤 지난 시간은 더하지 않고, 수집 때 60분(STALE_MIN)이 넘었는지만 본다 (engine/model.mjs와 같게)
+  const ageLine = P.age == null || h.hvec == null ? (simple ? '병상 정보가 없어 이 병원의 평소 기록으로 계산' : '병상 수나 병원 입력 시각을 몰라 이 병원·시간대 평균으로 계산')
+    : simple ? `병원이 ${fmin(Math.round(P.age + P.since))} 전에 입력한 정보${P.age > STALE_MIN ? '라 이 병원의 평소 기록으로 계산' : ''}`
+    : P.age > STALE_MIN ? `병원 입력이 수집 때 이미 ${min1(P.age)}분 지나(60분 넘음) 지금 병상 수 대신 이 병원·시간대 평균으로 계산`
+    : `수집 뒤 ${min1(P.since)}분 + 이동 ${min1(r.travelMin)}분 = 수집한 상태에서 ${fmin(Math.round(P.since + r.travelMin))} 뒤를 예측 (병원 입력은 수집 때 ${min1(P.age)}분 전, 60분 안이라 지금 병상 수를 씀)`;
   li.push(`차로 이동 <b>${fmin(r.travelMin)}</b> (카카오 실시간 길찾기, 지금 출발 기준)`);
   const pf = (x) => (simple ? pct(x) : x < 0.0001 ? '0.01% 미만' : `${(x * 100).toFixed(x < 0.01 ? 2 : 1)}%`);
   li.push(`도착할 때 받아 주지 못할 확률 <b>${pf(p)}</b> — ${bedLine}, ${ageLine}` +

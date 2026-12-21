@@ -170,6 +170,29 @@
   .steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
   .steps li { border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; font-size: 13px; line-height: 1.55; }
   .steps li b { display: block; font-size: 13.5px; margin-bottom: 2px; }
+  /* 계산 방법 > 한눈에 보기 (12-21) */
+  .seg.top a { font-size: 14px; padding: 6px 16px; font-weight: 650; }
+  .flow { list-style: none; margin: 6px 0 12px; padding: 0; max-width: 560px; }
+  .flow li { position: relative; padding: 8px 12px; font-size: 13px; line-height: 1.5; }
+  .flow li b { display: block; font-size: 13.5px; }
+  .flow li span { color: var(--muted); font-size: 12.5px; }
+  .flow .fl-n { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); border-radius: 12px; }
+  .flow .fl-n.end { box-shadow: inset 0 0 0 1px var(--line); background: var(--bg); }
+  .flow .fl-e { margin: 0 0 0 22px; padding-left: 18px; border-left: 2px solid var(--accent); }
+  .flow .fl-e.rej { border-left-style: dashed; }
+  .flow .fl-e::before { content: ''; position: absolute; left: -6px; bottom: -2px; border: 5px solid transparent; border-top-color: var(--accent); }
+  .flow.two .fl-n.rej { margin-top: 6px; }
+  .seg[hidden] { display: none; }
+  table.times td { vertical-align: top; font-size: 13px; line-height: 1.5; }
+  table.times td:first-child { white-space: nowrap; }
+  @media (max-width: 640px) {
+    table.times, table.times tbody, table.times tr, table.times td { display: block; }
+    table.times tr:first-child { display: none; }
+    table.times tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+    table.times td { border: 0; padding: 1px 0; white-space: normal; text-align: left; }
+    table.times td:first-child { font-size: 14px; padding-bottom: 3px; }
+    table.times td[data-label]::before { content: attr(data-label) ' · '; color: var(--muted); font-size: 12px; }
+  }
   .steps .live { display: block; color: var(--accent); font-variant-numeric: tabular-nums; margin-top: 3px; }
   .why { margin: 0; padding-left: 18px; font-size: 13.5px; }
   .why li { margin: 4px 0; }
@@ -261,7 +284,7 @@
   <nav class="tabs" aria-label="현황판 메뉴">
     <a href="#/now" data-tab="now">지금</a>
     <a href="#/history" data-tab="history">날짜별 기록</a>
-    <a href="#/prob" data-tab="prob">거절 확률</a>
+    <a href="#/prob" data-tab="prob">계산 방법</a>
     <a href="#/analysis" data-tab="analysis">분석</a>
     <a href="#/status" data-tab="status">수집 상태</a>
   </nav>
@@ -402,10 +425,68 @@
     </div>
   </section>
 
-  <!-- ③ 거절 확률 -->
+  <!-- ③ 계산 방법 (12-21: '거절 확률' 탭 → '계산 방법', 안에 '한눈에 보기'와 '거절 확률 구하기') -->
   <section class="tab" id="tab-prob" hidden>
-    <div class="seg" id="probNav" role="navigation" aria-label="거절 확률 메뉴">
-      <a href="#/prob/method" data-sub="method">① 계산 방법</a>
+    <div class="seg top" id="calcNav" role="navigation" aria-label="계산 방법 메뉴">
+      <a href="#/prob/overview" data-grp="overview">한눈에 보기</a>
+      <a href="#/prob/method" data-grp="prob">거절 확률 구하기</a>
+    </div>
+
+    <section class="card" id="p-overview" hidden>
+      <h2>한눈에 보기: 실효 도착 시간</h2>
+      <p class="lead">웹앱은 병원마다 <b>실효 도착 시간</b>을 계산해 짧은 순서로 보여 줘요. 그냥 도착 시간이 아니라, 그 병원이 받아 주지 못해 다른 병원으로 다시 가야 하는 경우까지 평균으로 넣은 시간이에요.</p>
+
+      <h3>병원 1을 고르면 이렇게 계산해요</h3>
+      <ol class="flow" aria-label="실효 도착 시간 계산 흐름">
+        <li class="fl-n"><b>출발지</b><span>지금 출발</span></li>
+        <li class="fl-e"><b>차로 이동 T₁</b><span>카카오 실시간 길찾기</span></li>
+        <li class="fl-n"><b>병원 1 도착</b><span>받아 주면 여기서 끝 · 받아 주지 못할 확률 p₁</span></li>
+        <li class="fl-e rej"><b>거절되면: 다시 출발까지 4분 + 차로 이동 T₂</b><span>병원 1에서 다시 출발해 실효 도착 시간이 가장 짧은 병원으로</span></li>
+        <li class="fl-n"><b>병원 2 도착</b><span>받아 주면 끝 · 받아 주지 못할 확률 p₂</span></li>
+        <li class="fl-e rej"><b>거절되면: 4분 + 차로 이동 T₃</b><span>남은 병원 중 실효 도착 시간이 가장 짧은 곳으로</span></li>
+        <li class="fl-n end"><b>병원 3 도착</b><span>받아 준다고 보고 계산을 끝내요 (세 곳 모두 거절될 확률은 따로 알려 줘요)</span></li>
+      </ol>
+      <div class="calc">E₃ = T₃<br>E₂ = T₂ + p₂ × (4 + E₃)<br><b>실효 도착 시간 E₁ = T₁ + p₁ × (4 + E₂)</b><br>
+        <span class="sub">(E: 그 병원부터의 실효 도착 시간 · T: 차로 이동 시간 · p: 도착할 때 받아 주지 못할 확률 · 4: 거절된 뒤 다시 출발하기까지 분. 다음 병원은 남은 병원 중 E가 가장 짧은 곳을 골라요)</span></div>
+      <p class="note">예: 10분 거리 병원 두 곳의 p가 모두 30%라도, 거절되면 갈 다음 병원이 5분 거리인 곳은 10 + 0.3 × (4 + 5) = 12.7분, 20분 거리인 곳은 10 + 0.3 × (4 + 20) = 17.2분이에요. 병원 사이 거절은 서로 상관없다고 보고 계산해요.</p>
+
+      <h3>받아 주지 못할 확률 p는</h3>
+      <div class="calc">p = 1 − (1 − 병상 거절 확률) × (1 − 질환 표시가 바뀔 확률)<br>
+        <span class="sub">(병상 거절 확률: 도착할 때 남은 병상이 0 이하일 확률 — <a href="#/prob/method">거절 확률 구하기</a>에서 자세히 · 질환 표시가 바뀔 확률: 의심 질환을 골랐을 때만, 그 질환 항목의 '가능' 표시가 도착 전에 '불가능'으로 바뀔 확률)</span></div>
+
+      <h3>받아 줄지 모르는 병원은 전화 시간으로</h3>
+      <p>의심 질환을 고르면 병원을 <b>받을 수 있음 · 전화로 확인 · 받을 수 없음</b>으로 나눠요. 질환 표시가 '정보미제공'처럼 받아 줄지 공공데이터로 알 수 없는 곳은 확률을 짐작하지 않고, 출발 전에 전화로 확인하는 시간을 넣어 같은 순위에 놓아요(전화번호가 있는 곳만). '확인 필요'여도 지금 남은 병상이 0 이하면(수집 때 병원 입력이 60분 안일 때) 받을 수 없음으로 둬요.</p>
+      <ol class="flow two" aria-label="전화로 확인할 병원 계산">
+        <li class="fl-e"><b>출발 전 전화 4분</b><span>받아 주는지 묻고 답을 듣기까지</span></li>
+        <li class="fl-n"><b>받아 주면 = 4분 + 차로 이동 T</b><span>순위는 이 시간으로 매겨요</span></li>
+        <li class="fl-n rej"><b>안 받아 주면 = 4분 + 확실한 병원의 실효 도착 시간</b><span>4분 늦게 출발한다고 보고 거절 확률도 다시 계산 · 화면에 작은 글씨로 함께</span></li>
+      </ol>
+
+      <h3>계산에 넣은 시간</h3>
+      <div class="scrollx"><table class="times">
+        <tr><th>시간</th><th>값</th><th>계산에서 하는 일</th><th>근거·기준</th></tr>
+        <tr><td><b>① 출발지 → 병원 이동</b></td><td data-label="값">카카오 실시간 길찾기</td><td data-label="계산에서 하는 일">T₁. 도로 시간이 짧은 12곳만 후보로 계산</td><td data-label="근거·기준">지금 출발 기준. 길찾기가 실패하면 직선 거리로 짐작하지 않고 실패를 알려요</td></tr>
+        <tr><td><b>② 병원 ↔ 병원 이동</b></td><td data-label="값">카카오 실시간 길찾기</td><td data-label="계산에서 하는 일">T₂, T₃</td><td data-label="근거·기준">검색할 때마다 새로. 받지 못한 구간은 짐작하지 않고 '다음 병원' 후보에서만 빼요</td></tr>
+        <tr><td><b>③ 거절된 뒤 다시 출발</b></td><td class="num" data-label="값">4분</td><td data-label="계산에서 하는 일">거절될 때마다 더하는 시간</td><td data-label="근거·기준">도착해 환자 상태를 알리는 통화(구급대원 통화 중앙 101초) + 응급실 수용 판단(평균 2.55분) ≈ 4.2분 (대한응급의학회지 2014·2015)</td></tr>
+        <tr><td><b>④ 전화로 확인</b></td><td class="num" data-label="값">4분</td><td data-label="계산에서 하는 일">'전화로 확인' 병원의 받아 줄 때·안 받아 줄 때 시간</td><td data-label="근거·기준">광역상황실 병원 선정 1곳당 2.95~4.15분(복지부 2026), 교토부 문의 1번 중앙 4.1분(2009), 응급실 전화 판단 ≈ 4.2분 → 4분. 보호자가 직접 걸 때의 시간은 몰라요</td></tr>
+        <tr><td><b>⑤ 출발부터 도착까지</b></td><td data-label="값">① + ②(+ ③)</td><td data-label="계산에서 하는 일">그 병원의 병상 거절 확률을 '몇 분 뒤' 칸에서 찾음</td><td data-label="근거·기준">통계표는 10·20·30·40·50·60분. 사이 시간은 직선으로 잇고, 60분이 넘으면 60분 값</td></tr>
+        <tr><td><b>⑥ 수집 뒤 지난 시간</b></td><td data-label="값">마지막 수집부터 지금까지</td><td data-label="계산에서 하는 일">⑤에 더해요 (그만큼 더 뒤의 상태를 예측)</td><td data-label="근거·기준">수집은 10분마다. 12분 넘게 지났으면 검색 전에 새로 받아요</td></tr>
+        <tr><td><b>⑦ 병원 입력 뒤 지난 시간</b></td><td data-label="값">수집 시각 − 병원 입력 시각</td><td data-label="계산에서 하는 일">예측 시간에 더하지 않아요. 수집 때 60분이 넘었으면 지금 병상 수를 쓰지 않고 그 병원·시간대 평균을 써요</td><td data-label="근거·기준">입력 지연 중앙 2.9분(분석 탭). 통계표도 같은 기준으로 60분 넘은 기록을 빼고 만들었어요</td></tr>
+        <tr><td><b>⑧ 시간대</b></td><td data-label="값">수집 시각의 4시간 칸</td><td data-label="계산에서 하는 일">통계표의 시간대 칸(0~4시 … 20~24시)</td><td data-label="근거·기준">붐비는 정도가 시간대마다 달라서</td></tr>
+        <tr><td><b>⑨ 질환 표시 나이</b></td><td data-label="값">질환 표시를 모은 뒤 지난 시간</td><td data-label="계산에서 하는 일">⑤에 더해 '질환 표시가 바뀔 확률' 계산</td><td data-label="근거·기준">표시가 24시간 넘게 그대로이고 병상이 급히 줄지 않은 항목은 1분에 약 0.0004%, 그 밖은 약 0.003%씩 (수집 기록에서 센 비율). 표시가 24시간 넘게 오래되면 쓰지 않고 병상만으로 계산</td></tr>
+      </table></div>
+      <h3>앱이 정해 둔 그 밖의 시간</h3>
+      <div class="scrollx"><table class="times">
+        <tr><th>시간</th><th>값</th><th>하는 일</th></tr>
+        <tr><td>'거의 같음'</td><td class="num" data-label="값">0.5분 미만</td><td data-label="하는 일">가장 가까운 병원과 추천 병원의 차이가 이보다 작으면 '몇 분 빨라요'를 따로 말하지 않아요</td></tr>
+        <tr><td>길찾기 결과 다시 쓰기</td><td class="num" data-label="값">5분</td><td data-label="하는 일">같은 출발지의 길찾기 결과를 다시 써서 횟수를 아껴요</td></tr>
+        <tr><td>길찾기 기다리기</td><td class="num" data-label="값">8초</td><td data-label="하는 일">응답이 없거나 몰리면 1초 뒤 한 번만 다시 요청해요</td></tr>
+        <tr><td>이동 중 다시 확인</td><td class="num" data-label="값">1분마다</td><td data-label="하는 일">결과 화면을 보는 동안 1분마다 살펴, 정보가 12분 넘게 지났으면 병상·질환 정보만 다시 받아요(길찾기는 다시 하지 않음). 가던 병원이 받을 수 없게 바뀌면 알려요</td></tr>
+      </table></div>
+    </section>
+
+    <div class="seg" id="probNav" role="navigation" aria-label="거절 확률 구하기 메뉴">
+      <a href="#/prob/method" data-sub="method">① 방법</a>
       <a href="#/prob/table" data-sub="table">② 결과표</a>
       <a href="#/prob/hospital" data-sub="hospital">③ 병원 하나 따라가기</a>
       <a href="#/prob/list" data-sub="list">④ 병원별 결과</a>
@@ -414,7 +495,7 @@
     <p class="sub" id="probMeta">통계표를 불러오는 중…</p>
 
     <section class="card sub-panel" id="p-method" hidden>
-      <h2>① 계산 방법</h2>
+      <h2>① 거절 확률을 구하는 방법</h2>
       <p class="lead">"지금 남은 병상이 몇 개인 응급실에 몇 분 뒤 도착하면 꽉 차 있을까"를, 지금까지 실제로 일어난 일을 세어서 계산해요.</p>
       <ol class="steps">
         <li><b>1. 10분마다 기록</b>응급실마다 남은 병상(hvec)을 저장해요. 0 이하이면 '거절(수용 곤란) 상태'로 봐요.<span class="live" id="stepRows"></span></li>
@@ -655,7 +736,7 @@ function route() {
   for (const s of document.querySelectorAll('section.tab')) s.hidden = s.id !== `tab-${tab}`;
   if (tab === 'now') showNow(parts[1]);
   if (tab === 'history') showHistory(parts[1], parts[2]);
-  if (tab === 'prob') showProb(parts[1] || 'method', parts[2]);
+  if (tab === 'prob') showProb(parts[1] || 'overview', parts[2]);
   if (tab === 'analysis') showAnalysis();
   if (tab === 'status') showStatus();
 }
@@ -1074,8 +1155,14 @@ let rp, byId, obsHour, obsHb, selId, calcL = 20, heatKey = 'all';
 const isFresh = (h) => h.hvec != null && h.ageMin != null && h.ageMin <= STALE_MIN;
 
 async function showProb(sub, arg) {
+  const ov = sub === 'overview';
+  for (const a of document.querySelectorAll('#calcNav a')) setCurrent(a, a.dataset.grp === (ov ? 'overview' : 'prob'));
+  $('p-overview').hidden = !ov;
+  $('probNav').hidden = ov;
+  $('probMeta').hidden = ov;
   for (const a of document.querySelectorAll('#probNav a')) setCurrent(a, a.dataset.sub === sub);
-  for (const p of document.querySelectorAll('.sub-panel')) p.hidden = p.id !== `p-${sub}`;
+  for (const p of document.querySelectorAll('.sub-panel')) p.hidden = ov || p.id !== `p-${sub}`;
+  if (ov) return;
   if (!model) {
     try { model = await getJSON('model.json'); }
     catch (e) { $('probMeta').textContent = `통계표를 아직 불러오지 못했어요 (${e.message}).`; return; }
