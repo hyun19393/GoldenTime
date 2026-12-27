@@ -20579,3 +20579,5 @@
 2026-12-27 11:31:32,severe,0,,,0,건너뜀: 같은 서버에 연결하지 못함,SKIPPED,,
 2026-12-27 11:33:42,beds,0,21,21,2683,서울특별시: fetch failed (ECONNRESET) / 경기도: fetch failed (ECONNRESET),"ECONNRESET,ECONNRESET",https:ECONNRESET:0.6|https:ECONNRESET:0.6,redo
 2026-12-27 11:33:42,severe,1,152,152,3164,,,,redo
+2026-12-27 11:35:16,beds,0,94,94,3469,서울특별시: fetch failed (ECONNRESET),ECONNRESET,https:ECONNRESET:1.1,redo
+2026-12-27 11:35:16,severe,1,152,152,1870,,,,redo
