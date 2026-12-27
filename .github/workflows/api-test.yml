@@ -1,0 +1,25 @@
+name: api-test
+
+# 새 API(병·의원 찾기, 약국, AED) 시험. Actions 탭에서 사람이 직접 실행할 때만 돈다.
+# 읽기 권한만 있어 저장소를 바꾸지 못한다. 결과는 실행 화면의 요약(Summary)에만 나온다.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: API 시험
+        run: node scripts/api-test.mjs
+        env:
+          SERVICE_KEY: ${{ secrets.SERVICE_KEY }}
