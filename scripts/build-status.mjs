@@ -36,6 +36,17 @@ const readTable = (f) => (existsSync(join(DATA, f)) ? parseCSV(readFileSync(join
 const list = readTable('hospitals.csv');
 const info = Object.fromEntries(readTable('hospital_info.csv').map((r) => [r.hpid, r]));
 const sigungu = (addr) => regionOf(addr).si;
+// 지금 꽉 찬(남은 병상 0 이하) 응급실이 언제부터 이어졌는지. 기록이 30분 넘게 비거나 한 번이라도 자리가 나면 거기서 끊는다
+function fullSinceOf(r) {
+  if (num(r.hvec) == null || num(r.hvec) > 0) return null;
+  let since = r.collected_at, prev = parseKST(r.collected_at);
+  for (let i = times.length - 1; i >= 0; i--) {
+    const t = parseKST(times[i]); if (t > prev) continue; if (prev - t > 30 * 60e3) break;
+    const x = snaps.get(times[i]).find((q) => q.hpid === r.hpid); if (!x || num(x.hvec) == null) continue;
+    if (num(x.hvec) > 0) break; since = times[i]; prev = t;
+  }
+  return since;
+}
 const hosp = Object.fromEntries(
   list.map((r) => [
     r.hpid,
@@ -214,6 +225,7 @@ const hospitalsNow = latest.map((r) => {
     staleRate: p && p.ages.length ? p.ages.filter((a) => a > 60).length / p.ages.length : null,
     ageMedian: p && p.ages.length ? Math.round(median(p.ages)) : null,
     ageMax: p && p.ages.length ? Math.round(p.ages.reduce((m, a) => (a > m ? a : m), -Infinity)) : null, // 기록이 많아도 안전하게
+    fullSince: fullSinceOf(r),
     severeNo: sevBy[r.hpid]?.no ?? [],
     erClosed: sevBy[r.hpid]?.erClosed ?? false,
     messages: activeMsgs.filter((m) => m.hpid === r.hpid).length,

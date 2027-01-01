@@ -315,6 +315,13 @@
       <div class="scroll"><table id="erTable"></table></div>
       <p class="note">입력 경과 = 수집 시각 − 병원이 마지막으로 값을 입력한 시각. 60분이 넘으면 '지금 상태'로 믿기 어려워 계산에서 빼요.</p>
     </section>
+    <section class="card" id="sevCard">
+      <h2>질환별 지금 가능한 응급실 <span class="sub" id="sevAt"></span></h2>
+      <p class="lead" id="sevLead">불러오는 중…</p>
+      <div class="seg region-seg" id="sevSeg" role="group" aria-label="질환별 표의 지역"></div>
+      <div class="scroll" tabindex="0"><table id="sevTable"></table></div>
+      <p class="note" id="sevNote"></p>
+    </section>
     <div class="seg region-seg" id="hourRegionSeg" role="group" aria-label="시간대 그래프의 지역"></div>
     <div class="grid2">
       <section class="card">
@@ -427,6 +434,7 @@
 
   <!-- ③ 계산 방법 (12-21: '거절 확률' 탭 → '계산 방법', 안에 '한눈에 보기'와 '거절 확률 구하기') -->
   <section class="tab" id="tab-prob" hidden>
+    <p class="note" style="margin:0 0 12px">2027-01-02부터 웹앱은 수집할 때마다 미리 계산해 둔 예측을 써요. 이 탭의 '거절 확률 구하기'는 그 예측을 받지 못했을 때 쓰는 예전 통계 계산이에요.</p>
     <div class="seg top" id="calcNav" role="navigation" aria-label="계산 방법 메뉴">
       <a href="#/prob/overview" data-grp="overview">한눈에 보기</a>
       <a href="#/prob/method" data-grp="prob">거절 확률 구하기</a>
@@ -597,6 +605,7 @@
   <!-- 분석 (하루 한 번) -->
   <section class="tab" id="tab-analysis" hidden>
     <div id="anaBody"><p class="sub">분석 파일을 불러오는 중…</p></div>
+    <div id="bandBody"></div>
   </section>
 
   <!-- ④ 수집 상태 -->
@@ -669,6 +678,7 @@ import { BUCKETS, BUCKET_LABEL, HOUR_BIN_LABEL, STALE_MIN, SHRINK_M, bedBucket, 
 import { parseKST, kstHour, formatKST } from './engine/time.mjs';
 import { causeText, parseAttempts } from './engine/causes.mjs';
 import { SEVERE } from './engine/codes.mjs';
+import { BANDS, bandIndex } from './engine/bands.mjs';
 
 // ---------- 공통 도구
 const $ = (id) => document.getElementById(id);
@@ -767,6 +777,7 @@ function showNow(sub) {
     $('mapSummary').textContent = `꽉 참 ${k.fullNow} · 1~2개 ${k.lowNow} · 3개 이상 ${k.okNow} · 화살표를 눌러 펼치기`;
     $('mapFold')._onOpen = () => (map ? map.invalidateSize() : drawMap(hs));
     drawErTable(hs);
+    drawSevere(status);
     drawHourRegion(s);
     drawLine(s.timeline);
     drawSi(s.bySi, s.noEr, s.noErOther ?? {}, s.notReporting);
@@ -813,6 +824,45 @@ function drawMap(hs) {
   fit(); setTimeout(fit, 300);
 }
 
+// 꽉 찬 지 얼마나 됐는지 (마지막 수집 시각 기준)
+function longText(since) {
+  const m = Math.round((parseKST(status.latestAt) - parseKST(since)) / 60e3);
+  return m < 10 ? '방금 꽉 참' : '꽉 찬 지 ' + (m < 60 ? `${m}분` : m < 1440 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${Math.floor(m / 1440)}일${Math.floor((m % 1440) / 60) ? ` ${Math.floor((m % 1440) / 60)}시간` : ''}`);
+}
+// 질환별로 지금 '가능'이라고 표시한 응급실 수와, 같은 시간대의 평소 평균
+const SEV_ITEMS = Array.from({ length: 27 }, (_, k) => SEVERE[`MKioskTy${k + 1}`]); // 목록 맨 앞의 28번(응급실)은 질환이 아니라 뺀다
+let bands = null, sevNow = null, sevRegion = 'all';
+const loadBands = async () => (bands ??= await getJSON('bands.json').catch(() => null));
+async function drawSevere(s) {
+  try { sevNow = await getJSON('severe.json'); await loadBands(); } catch { $('sevLead').textContent = '질환 표시를 불러오지 못했어요.'; return; }
+  const i = bandIndex(sevNow.at.slice(0, 10), Number(sevNow.at.slice(11, 13))), bn = `${i % 2 ? '주말·공휴일' : '평일'} ${BANDS[i >> 1][2]}(${BANDS[i >> 1][0]}~${BANDS[i >> 1][1]}시)`;
+  $('sevAt').textContent = `${sevNow.at.slice(5, 16)} 기준`;
+  $('sevLead').innerHTML = `병원이 그 질환을 '가능'이라고 표시한 응급실 수예요.${bands ? ` <b>평소</b>는 ${bn}의 평균이에요.` : ''}`;
+  const render = () => {
+    sevRegion = regionSeg('sevSeg', new Set(s.hospitals.map((h) => h.sido)), sevRegion, (v) => { sevRegion = v; render(); });
+    const hs = s.hospitals.filter((h) => sevRegion === 'all' || h.sido === sevRegion), usual = bands?.sev?.[sevRegion];
+    $('sevTable').innerHTML = `<tr><th>질환</th><th class="num">지금 가능</th>${usual ? '<th class="num">평소</th>' : ''}<th class="num">불가능</th><th class="num">모름</th></tr>` + SEV_ITEMS.map((label, k) => {
+      const c = { Y: 0, N: 0 }; for (const h of hs) { const v = sevNow.hosp[h.hpid]?.f?.[k]; if (v in c) c[v]++; }
+      const u = usual?.[k]?.[i]?.[0]; return `<tr><td>${esc(label)}</td><td class="num"><b>${c.Y}</b>${c.Y <= 2 ? ' <span class="pill low">적음</span>' : ''}</td>${usual ? `<td class="num">${u == null ? '–' : u.toFixed(1)}</td>` : ''}<td class="num">${c.N}</td><td class="num">${hs.length - c.Y - c.N}</td></tr>`;
+    }).join('');
+    const only = bands ? hs.filter((h) => bands.dayOnly[h.hpid]).length : 0;
+    $('sevNote').textContent = `모름 = '정보미제공'이거나 표시가 없는 곳이에요. 못 받는다는 뜻은 아니에요.${only ? ` ${hs.length}곳 중 ${only}곳은 낮에만 '가능'을 켜 두는 질환이 있어요(밤에는 '정보미제공'으로 바뀌어요).` : ''} 적음 = 지금 가능 2곳 이하.`;
+  };
+  render();
+}
+// 분석 탭: 시간대 묶음(심야·새벽아침·낮·저녁) × 평일/주말·공휴일
+async function drawBands() {
+  const B = await loadBands(); if (!B) { $('bandBody').innerHTML = '<p class="sub">시간대 묶음 통계를 아직 만들지 않았어요.</p>'; return; }
+  const row = (k, name) => `<tr><td>${name}</td>${[0, 1].map((o) => { const [y, n] = B.full[k][row.i * 2 + o]; return `<td class="num">${n ? fmtP(y / n) : '–'}</td>`; }).join('')}</tr>`, bn = (b) => `${b[2]} (${b[0]}~${b[1]}시)`;
+  const tb = (k) => BANDS.map((b, i) => { row.i = i; return row(k, bn(b)); }).join(''), T = '<tr><th>시간대</th><th class="num">평일</th><th class="num">주말·공휴일</th></tr>';
+  const items = SEV_ITEMS.map((label, k) => { const c = B.sev.all[k], w = (a) => { const n = B.snaps[a] + B.snaps[a + 1]; return ((c[a]?.[0] ?? 0) * B.snaps[a] + (c[a + 1]?.[0] ?? 0) * B.snaps[a + 1]) / n; }; return { label, day: w(4), night: w(0) }; }).sort((a, b) => a.night / (a.day || 1) - b.night / (b.day || 1));
+  $('bandBody').innerHTML = `<section class="card"><h2>⑥ 낮과 밤</h2><p class="lead">기간 ${B.from} ~ ${B.to}. 병상은 낮에 더 꽉 차고, 질환 '가능' 표시는 밤에 줄어요.</p>` +
+    `<h3>꽉 찬 비율</h3><div class="scrollx" tabindex="0"><table>${T}${tb('all')}</table></div>` +
+    REGIONS.filter(([k]) => B.full[k]).map(([k, l]) => `<details><summary>${l}</summary><div class="scrollx" tabindex="0"><table>${T}${tb(k)}</table></div></details>`).join('') +
+    `<h3>질환별 '가능' 표시 응급실 수 (평균)</h3><div class="scrollx" tabindex="0"><table><tr><th>질환</th><th class="num">낮</th><th class="num">심야</th><th class="num">줄어든 비율</th></tr>${items.map((x) => `<tr><td>${esc(x.label)}</td><td class="num">${x.day.toFixed(1)}</td><td class="num">${x.night.toFixed(1)}</td><td class="num">${x.day ? Math.round((1 - x.night / x.day) * 100) : 0}%</td></tr>`).join('')}</table></div>` +
+    `<p class="note">낮 = 9~18시, 심야 = 0~6시. ${B.sevFrom} ~ ${B.sevTo} 기록이에요. 낮에는 '가능'을 켜 두고 심야에는 꺼 두는 질환이 있는 응급실은 ${Object.keys(B.dayOnly).length}곳이에요(평일 낮 기록의 90% 이상이 '가능', 심야 기록의 10% 이하만 '가능'). 표시가 꺼진 것이 실제로 못 받는다는 뜻인지는 이 데이터로 알 수 없어요.</p></section>`;
+}
+
 function drawErTable(hs) {
   const rows = hs.map((h) => ({ h, st: stateOf(h.hvec, h.ageMin) }));
   const order = { full: 0, low: 1, stale: 2, none: 3, ok: 4 };
@@ -825,7 +875,7 @@ function drawErTable(hs) {
     const list = rows.filter((r) => (f === 'all' || r.st === f || (f === 'stale' && r.st === 'none')) && (!q || (r.h.name + r.h.si).includes(q)));
     $('erCount').textContent = `${rows.length}곳`;
     $('erTable').innerHTML = '<tr><th>병원</th><th class="num">남은 / 기준</th><th>상태</th><th class="num">입력 경과</th><th class="num hide-sm">지금까지 꽉 찬 비율</th></tr>' +
-      list.map(({ h, st }) => `<tr class="row-link" data-id="${esc(h.hpid)}"><td>${esc(h.name)}<br><span class="sub">${esc(h.si)} · ${esc(h.cls ?? '')}</span></td>` +
+      list.map(({ h, st }) => `<tr class="row-link" data-id="${esc(h.hpid)}"><td>${esc(h.name)}<br><span class="sub">${esc(h.si)} · ${esc(h.cls ?? '')}</span>${st === 'full' && h.fullSince ? `<br><b class="sub" style="color:var(--full)">${longText(h.fullSince)}</b>` : ''}</td>` +
         `<td class="num"><b>${h.hvec ?? '-'}</b> / ${h.base ?? '-'}</td><td>${pillOf(st)}</td><td class="num">${h.ageMin ?? '-'}분</td><td class="num hide-sm">${fmtP(h.fullRate)}</td></tr>`).join('') +
       (list.length ? '' : '<tr><td colspan="5" class="sub">해당하는 응급실이 없어요.</td></tr>');
   };
@@ -1385,6 +1435,7 @@ function restrictHTML(R, n) {
 let analysis;
 async function showAnalysis() {
   if (inited.analysis) return;
+  drawBands();
   try { analysis = await getJSON('analysis.json'); }
   catch (e) { $('anaBody').innerHTML = `<p class="sub">분석 파일을 아직 만들지 않았어요. 한국 시간 자정이 지난 뒤 첫 수집 때 생겨요. (${esc(e.message)})</p>`; return; }
   inited.analysis = true;
