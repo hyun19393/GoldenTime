@@ -88,7 +88,7 @@ https://hyun19393.github.io/GoldenTime/ (GitHub Pages, `docs/` 폴더)
 
 ## 저작권 (All rights reserved)
 
-Copyright © 2025–2026 hyun19393. All rights reserved.
+Copyright © 2026–2027 hyun19393. All rights reserved.
 
 이 저장소의 소스 코드(웹앱·계산 엔진·수집기·스크립트), 화면 디자인, 문서, 그리고 이 코드로 만든 계산 결과 파일(model.json, status.json, severe.json, history 등)은 저작권법의 보호를 받는 저작물입니다. 이 저장소에는 오픈소스 라이선스가 없으며, 저작권자의 서면 허락 없이 다음 행위를 할 수 없습니다.
 
